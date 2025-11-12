@@ -3,7 +3,7 @@
  * Handles all auth-related API calls
  */
 
-import { post, get } from './client';
+import { post, get, put } from './client';
 import { ENDPOINTS } from '@/config/api.config';
 import type {
   LoginRequest,
@@ -61,5 +61,5 @@ export async function getCurrentUser() {
  * Change user password
  */
 export async function changePassword(data: ChangePasswordRequest) {
-  return post(ENDPOINTS.AUTH.CHANGE_PASSWORD, data);
+  return put(ENDPOINTS.AUTH.CHANGE_PASSWORD, data);
 }

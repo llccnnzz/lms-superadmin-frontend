@@ -13,6 +13,9 @@ import type {
   CreateQuizRequest,
   UpdateQuizRequest,
   AssignToInstanceRequest,
+  InstanceMetadata,
+  CourseAssignRequest,
+  CourseAssignment,
   PaginatedResponse,
   PaginationParams,
 } from '@/types';
@@ -60,17 +63,43 @@ export async function deleteCourse(id: string) {
 }
 
 /**
+ * Get instance metadata for course assignment
+ */
+export async function getInstanceMetadata(courseId: string, instanceId: string) {
+  return get<InstanceMetadata>(ENDPOINTS.COURSES.METADATA(courseId, instanceId));
+}
+
+/**
  * Assign course to instance
  */
-export async function assignCourseToInstance(id: string, data: AssignToInstanceRequest) {
-  return post(ENDPOINTS.COURSES.ASSIGN(id), data);
+export async function assignCourseToInstance(id: string, data: CourseAssignRequest) {
+  return post<CourseAssignment>(ENDPOINTS.COURSES.ASSIGN(id), data);
+}
+
+/**
+ * Get assignment status
+ */
+export async function getAssignmentStatus(assignmentId: string) {
+  return get<CourseAssignment>(ENDPOINTS.COURSE_ASSIGNMENTS.BY_ID(assignmentId));
 }
 
 /**
  * Unassign course from instance
  */
-export async function unassignCourseFromInstance(id: string, data: AssignToInstanceRequest) {
-  return post(ENDPOINTS.COURSES.UNASSIGN(id), data);
+export async function unassignCourseFromInstance(courseId: string, instanceId: string) {
+  return del(ENDPOINTS.COURSES.UNASSIGN(courseId, instanceId));
+}
+
+/**
+ * Get instances that have this course assigned
+ */
+export async function getCourseInstances(id: string, params?: PaginationParams) {
+  const queryParams = new URLSearchParams();
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+  
+  const query = queryParams.toString();
+  return get<PaginatedResponse<any>>(`${ENDPOINTS.COURSES.INSTANCES(id)}${query ? '?' + query : ''}`);
 }
 
 // ============= QUIZZES =============
@@ -125,6 +154,18 @@ export async function assignQuizToInstance(id: string, data: AssignToInstanceReq
 /**
  * Unassign quiz from instance
  */
-export async function unassignQuizFromInstance(id: string, data: AssignToInstanceRequest) {
-  return post(ENDPOINTS.QUIZZES.UNASSIGN(id), data);
+export async function unassignQuizFromInstance(quizId: string, instanceId: string) {
+  return del(ENDPOINTS.QUIZZES.UNASSIGN(quizId, instanceId));
+}
+
+/**
+ * Get instances that have this quiz assigned
+ */
+export async function getQuizInstances(id: string, params?: PaginationParams) {
+  const queryParams = new URLSearchParams();
+  if (params?.page) queryParams.append('page', params.page.toString());
+  if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+  
+  const query = queryParams.toString();
+  return get<PaginatedResponse<any>>(`${ENDPOINTS.QUIZZES.INSTANCES(id)}${query ? '?' + query : ''}`);
 }

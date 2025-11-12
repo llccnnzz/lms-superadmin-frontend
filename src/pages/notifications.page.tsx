@@ -4,68 +4,27 @@
  */
 
 import { useState } from 'react';
-import { Bell, Check, Trash2, CheckCheck } from 'lucide-react';
+import { Bell, Check, Trash2, CheckCheck, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-
-type NotificationType = 'info' | 'success' | 'warning' | 'error';
-
-interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  type: NotificationType;
-  is_read: boolean;
-  created_at: string;
-}
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useNotifications, useMarkAsRead, useMarkAllAsRead, useDeleteNotification, useDeleteAllNotifications } from '@/hooks/use-notifications';
+import type { Notification, NotificationType } from '@/types/notification.types';
+import { cn } from '@/lib/utils';
 
 export function NotificationsPage() {
   const [filterType, setFilterType] = useState<'all' | 'unread' | 'read'>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const itemsPerPage = 10;
 
-  // Mock data
-  const [notifications, setNotifications] = useState<Notification[]>([
-    {
-      id: '1',
-      title: 'New Instance Created',
-      message: 'School A has been successfully created and deployed',
-      type: 'success',
-      is_read: false,
-      created_at: '2024-01-20T10:30:00Z',
-    },
-    {
-      id: '2',
-      title: 'Course Assigned',
-      message: 'Mathematics 101 has been assigned to School B',
-      type: 'info',
-      is_read: false,
-      created_at: '2024-01-20T10:15:00Z',
-    },
-    {
-      id: '3',
-      title: 'Health Check Warning',
-      message: 'School C health check returned a warning status',
-      type: 'warning',
-      is_read: true,
-      created_at: '2024-01-20T09:45:00Z',
-    },
-    {
-      id: '4',
-      title: 'Installation Failed',
-      message: 'Laravel installation failed for School D due to SSH timeout',
-      type: 'error',
-      is_read: true,
-      created_at: '2024-01-20T09:30:00Z',
-    },
-    {
-      id: '5',
-      title: 'User Invited',
-      message: 'New admin user has been invited to the system',
-      type: 'info',
-      is_read: true,
-      created_at: '2024-01-20T09:00:00Z',
-    },
-  ]);
+  // Fetch notifications (optimized - reduced from 100 to 50)
+  const { data: notifications = [], isLoading } = useNotifications({ page: 1, page_size: 50 });
+  const markAsReadMutation = useMarkAsRead();
+  const markAllAsReadMutation = useMarkAllAsRead();
+  const deleteNotificationMutation = useDeleteNotification();
+  const deleteAllNotificationsMutation = useDeleteAllNotifications();
 
   const getTypeBadge = (type: NotificationType) => {
     const variants = {
@@ -104,30 +63,51 @@ export function NotificationsPage() {
   };
 
   const handleMarkAsRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    markAsReadMutation.mutate(id);
   };
 
   const handleDelete = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    deleteNotificationMutation.mutate(id);
   };
 
   const handleMarkAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    markAllAsReadMutation.mutate();
   };
 
   const handleDeleteAll = () => {
-    if (confirm('Are you sure you want to delete all notifications?')) {
-      setNotifications([]);
-    }
+    deleteAllNotificationsMutation.mutate();
+    setShowDeleteAllDialog(false);
   };
 
-  const filteredNotifications = notifications.filter((n) => {
+  // Sort notifications: unread first, then by newest
+  const sortedNotifications = [...notifications].sort((a: Notification, b: Notification) => {
+    // First sort by read status (unread first)
+    if (a.is_read !== b.is_read) {
+      return a.is_read ? 1 : -1;
+    }
+    // Then sort by date (newest first)
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+
+  const filteredNotifications = sortedNotifications.filter((n: Notification) => {
     if (filterType === 'unread') return !n.is_read;
     if (filterType === 'read') return n.is_read;
     return true;
   });
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  // Pagination
+  const totalPages = Math.ceil(filteredNotifications.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedNotifications = filteredNotifications.slice(startIndex, endIndex);
+
+  const unreadCount = notifications.filter((n: Notification) => !n.is_read).length;
+
+  // Reset to page 1 when filter changes
+  const handleFilterChange = (newFilter: 'all' | 'unread' | 'read') => {
+    setFilterType(newFilter);
+    setCurrentPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -147,7 +127,7 @@ export function NotificationsPage() {
             </Button>
           )}
           {notifications.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleDeleteAll}>
+            <Button variant="outline" size="sm" onClick={() => setShowDeleteAllDialog(true)}>
               <Trash2 className="mr-2 h-4 w-4" />
               Delete All
             </Button>
@@ -201,21 +181,21 @@ export function NotificationsPage() {
         <Button
           variant={filterType === 'all' ? 'default' : 'outline'}
           size="sm"
-          onClick={() => setFilterType('all')}
+          onClick={() => handleFilterChange('all')}
         >
           All ({notifications.length})
         </Button>
         <Button
           variant={filterType === 'unread' ? 'default' : 'outline'}
           size="sm"
-          onClick={() => setFilterType('unread')}
+          onClick={() => handleFilterChange('unread')}
         >
           Unread ({unreadCount})
         </Button>
         <Button
           variant={filterType === 'read' ? 'default' : 'outline'}
           size="sm"
-          onClick={() => setFilterType('read')}
+          onClick={() => handleFilterChange('read')}
         >
           Read ({notifications.length - unreadCount})
         </Button>
@@ -228,47 +208,64 @@ export function NotificationsPage() {
           <CardDescription>Your recent system notifications</CardDescription>
         </CardHeader>
         <CardContent>
-          {filteredNotifications.length === 0 ? (
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <span className="ml-3 text-slate-600">Loading notifications...</span>
+            </div>
+          ) : filteredNotifications.length === 0 ? (
+            <div className="py-12 text-center">
+              <Bell className="mx-auto h-12 w-12 text-slate-300" />
+              <p className="mt-4 text-slate-500">No notifications found</p>
+            </div>
+          ) : paginatedNotifications.length === 0 ? (
             <div className="py-12 text-center">
               <Bell className="mx-auto h-12 w-12 text-slate-300" />
               <p className="mt-4 text-slate-500">No notifications found</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredNotifications.map((notification) => (
+              {paginatedNotifications.map((notification: Notification) => (
                 <div
                   key={notification.id}
-                  className={`rounded-lg border p-4 transition-colors ${
+                  className={cn(
+                    "rounded-lg border p-4 transition-colors",
                     notification.is_read
-                      ? 'border-slate-200 bg-white'
+                      ? 'border-slate-200 bg-slate-50'
                       : 'border-blue-200 bg-blue-50'
-                  }`}
+                  )}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex flex-1 items-start gap-3">
-                      {/* Icon */}
-                      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white">
-                        <span className="text-2xl">{getTypeIcon(notification.type)}</span>
+                      {/* Icon Badge */}
+                      <div className={cn(
+                        "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg shadow-sm",
+                        notification.is_read ? 'bg-slate-200' : 'bg-white'
+                      )}>
+                        <span className="text-xl opacity-80">{getTypeIcon(notification.type)}</span>
                       </div>
 
-                      {/* Content */}
+                      {/* Notification Content */}
                       <div className="flex-1">
-                        <div className="flex items-start gap-2">
-                          <h3 className={`font-medium ${notification.is_read ? 'text-slate-900' : 'text-blue-900'}`}>
-                            {notification.title}
-                          </h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className={cn(
+                            "font-semibold",
+                            notification.is_read ? 'text-slate-500' : 'text-slate-900'
+                          )}>{notification.title}</h3>
+                          <Badge variant={getTypeBadge(notification.type)}>{notification.type}</Badge>
                           {!notification.is_read && (
-                            <span className="h-2 w-2 flex-shrink-0 rounded-full bg-blue-600" />
+                            <span className="h-2 w-2 rounded-full bg-blue-600" />
                           )}
                         </div>
-                        <p className="mt-1 text-sm text-slate-600">{notification.message}</p>
-                        <div className="mt-2 flex items-center gap-3">
-                          <Badge variant={getTypeBadge(notification.type)} className="text-xs">
-                            {notification.type}
-                          </Badge>
-                          <span className="text-xs text-slate-500">
-                            {formatTimestamp(notification.created_at)}
-                          </span>
+                        <p className={cn(
+                          "mt-2",
+                          notification.is_read ? 'text-slate-400' : 'text-slate-600'
+                        )}>{notification.message}</p>
+                        <div className={cn(
+                          "mt-2 flex items-center gap-4 text-sm",
+                          notification.is_read ? 'text-slate-400' : 'text-slate-500'
+                        )}>
+                          <span>{formatTimestamp(notification.created_at)}</span>
                         </div>
                       </div>
                     </div>
@@ -299,8 +296,73 @@ export function NotificationsPage() {
               ))}
             </div>
           )}
+
+          {/* Pagination Controls */}
+          {!isLoading && filteredNotifications.length > 0 && totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
+              <div className="text-sm text-slate-600">
+                Showing {startIndex + 1}-{Math.min(endIndex, filteredNotifications.length)} of {filteredNotifications.length} notifications
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  Previous
+                </Button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                    <Button
+                      key={page}
+                      variant={currentPage === page ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setCurrentPage(page)}
+                      className="min-w-[40px]"
+                    >
+                      {page}
+                    </Button>
+                  ))}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Delete All Confirmation Dialog */}
+      <Dialog open={showDeleteAllDialog} onOpenChange={setShowDeleteAllDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete All Notifications</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete all notifications? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteAllDialog(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteAll}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete All
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

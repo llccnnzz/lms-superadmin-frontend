@@ -3,8 +3,8 @@
  * Manage admin invitations
  */
 
-import { useState } from 'react';
-import { Plus, Search, Trash2, Mail, RefreshCw } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Plus, Search, Trash2, Mail, RefreshCw, Loader2, ChevronLeft, ChevronRight, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,20 +15,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useInvites, useCreateInvite, useResendInvite, useUpdateInvite, useDeleteInvite } from '@/hooks/use-invites';
+import type { Invite, InviteStatus } from '@/types/invite.types';
+import { useDebounce } from '@/hooks/use-debounce';
 
-// Types
-type InviteStatus = 'pending' | 'accepted' | 'expired';
-
-interface Invite {
-  id: string;
-  email: string;
-  name: string;
-  status: InviteStatus;
-  token: string;
-  expires_at: string;
-  created_at: string;
-  accepted_at?: string;
-}
+// Invitation form validation
 
 // Validation schema
 const inviteSchema = z.object({
@@ -39,42 +30,33 @@ const inviteSchema = z.object({
 type InviteFormData = z.infer<typeof inviteSchema>;
 
 export function InvitesPage() {
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedInvite, setSelectedInvite] = useState<Invite | null>(null);
   const [isAddInviteOpen, setIsAddInviteOpen] = useState(false);
+  const [isEditInviteOpen, setIsEditInviteOpen] = useState(false);
   const [isDeleteInviteOpen, setIsDeleteInviteOpen] = useState(false);
+  
+  const pageSize = 10;
+  const debouncedSearch = useDebounce(searchQuery, 500);
 
-  // Mock data
-  const invites: Invite[] = [
-    {
-      id: '1',
-      email: 'newadmin@example.com',
-      name: 'New Admin',
-      status: 'pending',
-      token: 'abc123token',
-      expires_at: '2024-01-30T10:30:00Z',
-      created_at: '2024-01-20T10:30:00Z',
-    },
-    {
-      id: '2',
-      email: 'accepted@example.com',
-      name: 'Accepted User',
-      status: 'accepted',
-      token: 'def456token',
-      expires_at: '2024-01-25T14:20:00Z',
-      created_at: '2024-01-15T14:20:00Z',
-      accepted_at: '2024-01-16T09:00:00Z',
-    },
-    {
-      id: '3',
-      email: 'expired@example.com',
-      name: 'Expired Invite',
-      status: 'expired',
-      token: 'ghi789token',
-      expires_at: '2024-01-10T09:15:00Z',
-      created_at: '2024-01-03T09:15:00Z',
-    },
-  ];
+  // Fetch invites with real API
+  const { data: invitesData, isLoading, error } = useInvites({
+    page: currentPage,
+    page_size: pageSize,
+    search: debouncedSearch,
+  });
+
+  // Memoize invites to prevent unnecessary re-renders
+  const invites = useMemo(() => invitesData?.data || [], [invitesData?.data]);
+  const totalPages = invitesData?.meta?.total_pages || 1;
+  const total = invitesData?.meta?.total || 0;
+
+  // Mutations
+  const createInviteMutation = useCreateInvite();
+  const resendInviteMutation = useResendInvite();
+  const updateInviteMutation = useUpdateInvite();
+  const deleteInviteMutation = useDeleteInvite();
 
   const {
     register,
@@ -85,29 +67,57 @@ export function InvitesPage() {
     resolver: zodResolver(inviteSchema),
   });
 
-  const handleAddInvite = (data: InviteFormData) => {
-    console.log('Send invite:', data);
+  const {
+    register: registerEdit,
+    handleSubmit: handleSubmitEdit,
+    formState: { errors: errorsEdit },
+    reset: resetEdit,
+    setValue: setValueEdit,
+  } = useForm<InviteFormData>({
+    resolver: zodResolver(inviteSchema),
+  });
+
+  const handleAddInvite = async (data: InviteFormData) => {
+    await createInviteMutation.mutateAsync(data);
     setIsAddInviteOpen(false);
     reset();
   };
 
-  const handleDeleteInvite = () => {
-    console.log('Delete invite:', selectedInvite?.id);
+  const handleEditInvite = async (data: InviteFormData) => {
+    if (selectedInvite?.id) {
+      await updateInviteMutation.mutateAsync({ id: selectedInvite.id, ...data });
+    }
+    setIsEditInviteOpen(false);
+    setSelectedInvite(null);
+    resetEdit();
+  };
+
+  const openEditDialog = (invite: Invite) => {
+    setSelectedInvite(invite);
+    setValueEdit('email', invite.email);
+    setValueEdit('name', invite.name);
+    setIsEditInviteOpen(true);
+  };
+
+  const handleDeleteInvite = async () => {
+    if (selectedInvite?.id) {
+      await deleteInviteMutation.mutateAsync(selectedInvite.id);
+    }
     setIsDeleteInviteOpen(false);
     setSelectedInvite(null);
   };
 
-  const handleResendInvite = (invite: Invite) => {
-    console.log('Resend invite:', invite.id);
+  const handleResendInvite = async (invite: Invite) => {
+    await resendInviteMutation.mutateAsync(invite.id);
   };
 
   const getStatusBadge = (status: InviteStatus) => {
-    const variants = {
-      pending: 'warning' as const,
-      accepted: 'success' as const,
-      expired: 'error' as const,
+    const config = {
+      pending: { variant: 'warning' as const, label: 'Pending' },
+      accepted: { variant: 'success' as const, label: 'Accepted' },
+      expired: { variant: 'error' as const, label: 'Expired' },
     };
-    return variants[status];
+    return config[status];
   };
 
   const formatDate = (dateString: string) => {
@@ -116,15 +126,24 @@ export function InvitesPage() {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
   };
 
-  const filteredInvites = invites.filter(
-    (invite) =>
-      searchQuery === '' ||
-      invite.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      invite.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Stats
+  const stats = useMemo(() => ({
+    total: total,
+    pending: invites.filter((i) => i.status === 'pending').length,
+    accepted: invites.filter((i) => i.status === 'accepted').length,
+    expired: invites.filter((i) => i.status === 'expired').length,
+  }), [invites, total]);
+
+  // Reset to page 1 when search changes
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -147,7 +166,7 @@ export function InvitesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-600">Total Invites</p>
-                <p className="text-2xl font-bold text-slate-900">{invites.length}</p>
+                <p className="text-2xl font-bold text-slate-900">{stats.total}</p>
               </div>
               <Mail className="h-8 w-8 text-blue-600" />
             </div>
@@ -160,7 +179,7 @@ export function InvitesPage() {
               <div>
                 <p className="text-sm text-slate-600">Pending</p>
                 <p className="text-2xl font-bold text-yellow-600">
-                  {invites.filter((i) => i.status === 'pending').length}
+                  {stats.pending}
                 </p>
               </div>
               <Badge variant="warning">Pending</Badge>
@@ -174,7 +193,7 @@ export function InvitesPage() {
               <div>
                 <p className="text-sm text-slate-600">Accepted</p>
                 <p className="text-2xl font-bold text-green-600">
-                  {invites.filter((i) => i.status === 'accepted').length}
+                  {stats.accepted}
                 </p>
               </div>
               <Badge variant="success">Accepted</Badge>
@@ -191,7 +210,7 @@ export function InvitesPage() {
             <Input
               placeholder="Search invites by email or name..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               className="pl-9"
             />
           </div>
@@ -201,46 +220,77 @@ export function InvitesPage() {
       {/* Invites Table */}
       <Card>
         <CardHeader>
-          <CardTitle>All Invites ({filteredInvites.length})</CardTitle>
+          <CardTitle>All Invites ({total})</CardTitle>
           <CardDescription>Manage pending and accepted invitations</CardDescription>
         </CardHeader>
         <CardContent>
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <p className="mt-2 text-sm text-slate-500">Loading invites...</p>
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <div className="text-red-600 text-center">
+                <p className="font-semibold">Error loading invites</p>
+                <p className="text-sm mt-1">{error?.message || 'Unknown error'}</p>
+              </div>
+            </div>
+          ) : invites.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
+                <Mail className="h-8 w-8 text-blue-600" />
+              </div>
+              <h3 className="mt-4 text-lg font-semibold text-slate-900">No invites found</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                {searchQuery ? 'Try adjusting your search query' : 'Get started by sending your first invitation'}
+              </p>
+              {!searchQuery && (
+                <Button className="mt-4" onClick={() => setIsAddInviteOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Send Invite
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
                 <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Invited</TableHead>
+                <TableHead>Invited By</TableHead>
+                <TableHead>Created</TableHead>
                 <TableHead>Expires</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredInvites.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center text-slate-500">
-                    No invites found
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredInvites.map((invite) => (
+              {invites.map((invite) => (
                   <TableRow key={invite.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50">
                           <Mail className="h-5 w-5 text-blue-600" />
                         </div>
-                        <p className="font-medium text-slate-900">{invite.email}</p>
+                        <div>
+                          <p className="font-medium text-slate-900">{invite.name}</p>
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-slate-900">{invite.name}</p>
+                      <p className="text-sm text-slate-900">{invite.email}</p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={getStatusBadge(invite.status)}>
-                        {invite.status.charAt(0).toUpperCase() + invite.status.slice(1)}
+                      <Badge variant={getStatusBadge(invite.status).variant}>
+                        {getStatusBadge(invite.status).label}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm text-slate-600">
+                        {invite.creator?.name || 'Unknown'}
+                      </p>
                     </TableCell>
                     <TableCell>
                       <p className="text-sm text-slate-600">{formatDate(invite.created_at)}</p>
@@ -250,14 +300,25 @@ export function InvitesPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        {invite.status === 'pending' && (
+                        {invite.status === 'expired' && (
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => handleResendInvite(invite)}
                             title="Resend invitation"
+                            disabled={resendInviteMutation.isPending}
                           >
                             <RefreshCw className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {invite.status === 'pending' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditDialog(invite)}
+                            title="Edit invitation"
+                          >
+                            <Edit className="h-4 w-4 text-blue-600" />
                           </Button>
                         )}
                         <Button
@@ -267,31 +328,76 @@ export function InvitesPage() {
                             setSelectedInvite(invite);
                             setIsDeleteInviteOpen(true);
                           }}
+                          title="Delete invitation"
                         >
                           <Trash2 className="h-4 w-4 text-red-600" />
                         </Button>
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
-              )}
+                ))}
             </TableBody>
           </Table>
 
-          {/* Pagination Placeholder */}
+          {/* Pagination */}
           <div className="mt-4 flex items-center justify-between">
             <p className="text-sm text-slate-500">
-              Showing 1-{filteredInvites.length} of {filteredInvites.length}
+              Showing {invites.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}-
+              {Math.min(currentPage * pageSize, total)} of {total}
             </p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1 || isLoading}
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" />
                 Previous
               </Button>
-              <Button variant="outline" size="sm" disabled>
+              
+              {/* Page numbers */}
+              <div className="flex gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+                  
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setCurrentPage(pageNum)}
+                      disabled={isLoading}
+                      className="w-9"
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages || isLoading}
+              >
                 Next
+                <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>
           </div>
+            </>  
+          )}
         </CardContent>
       </Card>
 
@@ -345,6 +451,62 @@ export function InvitesPage() {
               <Button type="submit">
                 <Mail className="mr-2 h-4 w-4" />
                 Send Invite
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Invite Dialog */}
+      <Dialog open={isEditInviteOpen} onOpenChange={setIsEditInviteOpen}>
+        <DialogContent onClose={() => setIsEditInviteOpen(false)}>
+          <DialogHeader>
+            <DialogTitle>Edit Invite</DialogTitle>
+            <DialogDescription>
+              Update the email address or name for this invitation.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitEdit(handleEditInvite)} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-email" required>
+                Email
+              </Label>
+              <Input
+                id="edit-email"
+                type="email"
+                placeholder="admin@example.com"
+                error={errorsEdit.email?.message}
+                {...registerEdit('email')}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-name" required>
+                Full Name
+              </Label>
+              <Input
+                id="edit-name"
+                placeholder="John Doe"
+                error={errorsEdit.name?.message}
+                {...registerEdit('name')}
+              />
+            </div>
+
+            <div className="rounded-lg bg-yellow-50 p-3">
+              <p className="text-sm text-yellow-900">
+                <strong>Note:</strong> Updating the invite will not resend the email. The user can still use
+                the original invitation link.
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditInviteOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">
+                <Edit className="mr-2 h-4 w-4" />
+                Update Invite
               </Button>
             </DialogFooter>
           </form>

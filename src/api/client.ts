@@ -120,6 +120,17 @@ export async function put<T>(
 }
 
 /**
+ * Generic PATCH request
+ */
+export async function patch<T>(
+  url: string,
+  data?: unknown,
+  config?: AxiosRequestConfig
+): Promise<ApiResponse<T>> {
+  return apiClient.patch(url, data, config);
+}
+
+/**
  * Generic DELETE request
  */
 export async function del<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
@@ -133,7 +144,8 @@ export async function uploadFile<T>(
   url: string,
   file: File,
   fieldName: string = 'file',
-  additionalData?: Record<string, unknown>
+  additionalData?: Record<string, unknown>,
+  method: 'post' | 'patch' | 'put' = 'post'
 ): Promise<ApiResponse<T>> {
   const formData = new FormData();
   formData.append(fieldName, file);
@@ -144,7 +156,7 @@ export async function uploadFile<T>(
     });
   }
 
-  return apiClient.post(url, formData, {
+  return apiClient[method](url, formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },

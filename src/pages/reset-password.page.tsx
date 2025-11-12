@@ -8,18 +8,25 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { resetPassword } from '@/api/auth.service';
 import type { ApiError } from '@/types';
+import { PasswordStrengthIndicator } from '@/components/PasswordStrengthIndicator';
 
-// Validation schema
+// Validation schema with strong password requirements
 const resetPasswordSchema = z
   .object({
-    new_password: z.string().min(8, 'Password must be at least 8 characters'),
+    new_password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'Password must contain at least one number')
+      .regex(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/, 'Password must contain at least one special character'),
     confirm_password: z.string(),
   })
   .refine((data) => data.new_password === data.confirm_password, {
@@ -36,14 +43,21 @@ export function ResetPasswordPage() {
 
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
+    watch,
   } = useForm<ResetPasswordFormData>({
     resolver: zodResolver(resetPasswordSchema),
   });
+
+  // Watch password for real-time validation
+  const newPassword = watch('new_password');
+  const confirmPassword = watch('confirm_password');
 
   const onSubmit = async (data: ResetPasswordFormData) => {
     if (!token) {
@@ -118,27 +132,64 @@ export function ResetPasswordPage() {
                 <Label htmlFor="new_password" required>
                   New Password
                 </Label>
-                <Input
-                  id="new_password"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.new_password?.message}
-                  {...register('new_password')}
-                />
+                <div className="relative">
+                  <Input
+                    id="new_password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    error={errors.new_password?.message}
+                    {...register('new_password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
+
+              {/* Password Strength Indicator */}
+              {newPassword && <PasswordStrengthIndicator password={newPassword} />}
 
               {/* Confirm Password Field */}
               <div className="space-y-2">
                 <Label htmlFor="confirm_password" required>
                   Confirm Password
                 </Label>
-                <Input
-                  id="confirm_password"
-                  type="password"
-                  placeholder="••••••••"
-                  error={errors.confirm_password?.message}
-                  {...register('confirm_password')}
-                />
+                <div className="relative">
+                  <Input
+                    id="confirm_password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    error={errors.confirm_password?.message}
+                    {...register('confirm_password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {/* Password Match Indicator */}
+                {confirmPassword && (
+                  <div className="flex items-center gap-2 text-sm">
+                    {newPassword === confirmPassword ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 text-green-600" />
+                        <span className="text-green-600">Passwords match</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="h-4 w-4 text-red-600" />
+                        <span className="text-red-600">Passwords don't match</span>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Submit Button */}

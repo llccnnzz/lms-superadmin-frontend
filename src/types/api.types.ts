@@ -3,9 +3,10 @@
  */
 
 export interface ApiResponse<T = unknown> {
-  success: boolean;
+  status: string;  // Backend uses "status": "success" | "error"
   message: string;
   data: T;
+  success?: boolean;  // Optional for backward compatibility
 }
 
 export interface ApiError {
@@ -23,6 +24,13 @@ export interface PaginationMeta {
 }
 
 export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
+export interface PaginatedApiResponse<T> {
+  status: string;  // "success" | "error"
+  message: string;
   data: T[];
   meta: PaginationMeta;
 }

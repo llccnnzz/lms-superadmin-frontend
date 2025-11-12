@@ -37,7 +37,7 @@ const navigationItems = [
     icon: BookOpen,
   },
   {
-    title: 'Monitor',
+    title: 'Server Monitoring',
     href: '/monitor',
     icon: Activity,
   },

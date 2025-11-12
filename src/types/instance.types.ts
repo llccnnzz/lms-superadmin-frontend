@@ -2,7 +2,7 @@
  * Instance (school) related types
  */
 
-export type InstanceStatus = 'installing' | 'online' | 'offline';
+export type InstanceStatus = 'installing' | 'online' | 'offline' | 'failed';
 
 export interface Instance {
   id: string;
@@ -10,10 +10,11 @@ export interface Instance {
   address: string;
   ip_address: string;
   ssh_username: string;
-  ssh_port: number;
+  ssh_port?: number;
   status: InstanceStatus;
   logo_url?: string;
-  stats_uptime?: number;
+  uptime?: string;
+  last_health_check_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -24,7 +25,8 @@ export interface CreateInstanceRequest {
   ip_address: string;
   ssh_username: string;
   ssh_private_key: string;
-  ssh_port?: number;
+  ssh_port?: string;
+  logo?: File;
 }
 
 export interface UpdateInstanceRequest {
@@ -33,20 +35,33 @@ export interface UpdateInstanceRequest {
   ip_address?: string;
   ssh_username?: string;
   ssh_private_key?: string;
-  ssh_port?: number;
+  ssh_port?: string;
 }
 
 export interface InstanceStats {
-  total_instances: number;
-  active_instances: number;
-  inactive_instances: number;
-  average_uptime: number;
+  total: number;
+  online: number;
+  offline: number;
+  installing: number;
+  failed: number;
 }
 
 export interface InstanceLog {
   id: string;
   instance_id: string;
+  instance_name?: string;
   log_type: string;
-  message: string;
-  created_at: string;
+  content: string;
+  fetched_at: string;
+}
+
+export interface InstancesListParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+}
+
+export interface InstanceCredentials {
+  mysql_root_password: string;
+  mysql_user_password: string;
 }

@@ -3,86 +3,88 @@
  * Handles all instance-related API calls
  */
 
-import { get, post, put, del, uploadFile } from './client';
+import { apiClient } from './client';
 import { ENDPOINTS } from '@/config/api.config';
 import type {
   Instance,
   CreateInstanceRequest,
   UpdateInstanceRequest,
   InstanceStats,
+  InstancesListParams,
   InstanceLog,
-  PaginatedResponse,
-  PaginationParams,
-} from '@/types';
+} from '@/types/instance.types';
+import type { ApiResponse, PaginatedApiResponse } from '@/types';
 
-/**
- * Get instance statistics
- */
-export async function getInstanceStats() {
-  return get<InstanceStats>(ENDPOINTS.INSTANCES.STATS);
-}
+export const instanceService = {
+  /**
+   * Get instance statistics
+   */
+  getStats: async () => {
+    return apiClient.get<ApiResponse<InstanceStats>>(ENDPOINTS.INSTANCES.STATS);
+  },
 
-/**
- * Get all instances with pagination and search
- */
-export async function getInstances(params: PaginationParams) {
-  const queryParams = new URLSearchParams();
-  if (params.page) queryParams.append('page', params.page.toString());
-  if (params.page_size) queryParams.append('page_size', params.page_size.toString());
-  if (params.search) queryParams.append('search', params.search);
+  /**
+   * Get all instances with pagination and search
+   */
+  getInstances: async (params: InstancesListParams) => {
+    return apiClient.get<PaginatedApiResponse<Instance>>(ENDPOINTS.INSTANCES.LIST, { params });
+  },
 
-  return get<PaginatedResponse<Instance>>(`${ENDPOINTS.INSTANCES.BASE}?${queryParams.toString()}`);
-}
+  /**
+   * Get instance by ID
+   */
+  getInstanceById: async (id: string) => {
+    return apiClient.get<ApiResponse<Instance>>(ENDPOINTS.INSTANCES.BY_ID(id));
+  },
 
-/**
- * Get instance by ID
- */
-export async function getInstance(id: string) {
-  return get<Instance>(ENDPOINTS.INSTANCES.BY_ID(id));
-}
+  /**
+   * Create new instance
+   */
+  createInstance: async (data: CreateInstanceRequest) => {
+    return apiClient.post<ApiResponse<Instance>>(ENDPOINTS.INSTANCES.CREATE, data);
+  },
 
-/**
- * Create new instance
- */
-export async function createInstance(data: CreateInstanceRequest) {
-  return post<Instance>(ENDPOINTS.INSTANCES.BASE, data);
-}
+  /**
+   * Update instance
+   */
+  updateInstance: async (id: string, data: UpdateInstanceRequest) => {
+    return apiClient.put<ApiResponse<Instance>>(ENDPOINTS.INSTANCES.BY_ID(id), data);
+  },
 
-/**
- * Update instance
- */
-export async function updateInstance(id: string, data: UpdateInstanceRequest) {
-  return put<Instance>(ENDPOINTS.INSTANCES.BY_ID(id), data);
-}
+  /**
+   * Delete instance
+   */
+  deleteInstance: async (id: string) => {
+    return apiClient.delete<ApiResponse<null>>(ENDPOINTS.INSTANCES.BY_ID(id));
+  },
 
-/**
- * Delete instance
- */
-export async function deleteInstance(id: string) {
-  return del(ENDPOINTS.INSTANCES.BY_ID(id));
-}
+  /**
+   * Upload instance logo
+   */
+  uploadLogo: async (id: string, formData: FormData) => {
+    return apiClient.post<ApiResponse<Instance>>(ENDPOINTS.INSTANCES.LOGO(id), formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
 
-/**
- * Upload instance logo
- */
-export async function uploadInstanceLogo(id: string, file: File) {
-  return uploadFile<{ logo_url: string }>(ENDPOINTS.INSTANCES.LOGO(id), file, 'logo');
-}
+  /**
+   * Check instance health
+   */
+  checkHealth: async (id: string) => {
+    return apiClient.get<ApiResponse<{ instance_id: string; status: string; healthy: boolean }>>(
+      ENDPOINTS.INSTANCES.HEALTH(id)
+    );
+  },
 
-/**
- * Check instance health
- */
-export async function checkInstanceHealth(id: string) {
-  return get<{ status: string; uptime: number }>(ENDPOINTS.INSTANCES.HEALTH(id));
-}
+  /**
+   * Get instance logs
+   */
+  getLogs: async (id: string, lines: number = 50) => {
+    return apiClient.get<ApiResponse<InstanceLog[]>>(ENDPOINTS.INSTANCES.LOGS(id), {
+      params: { lines },
+    });
+  },
 
-/**
- * Get instance logs
- */
-export async function getInstanceLogs(id: string, params?: PaginationParams) {
-  const queryParams = new URLSearchParams();
-  if (params?.page) queryParams.append('page', params.page.toString());
-  if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-
-  return get<PaginatedResponse<InstanceLog>>(`${ENDPOINTS.INSTANCES.LOGS(id)}?${queryParams.toString()}`);
-}
+};

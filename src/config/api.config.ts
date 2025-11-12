@@ -22,7 +22,8 @@ export const ENDPOINTS = {
   },
   // Instances
   INSTANCES: {
-    BASE: '/instances',
+    LIST: '/instances',
+    CREATE: '/instances',
     STATS: '/instances/stats',
     BY_ID: (id: string) => `/instances/${id}`,
     HEALTH: (id: string) => `/instances/${id}/health`,
@@ -33,29 +34,40 @@ export const ENDPOINTS = {
   COURSES: {
     BASE: '/courses',
     BY_ID: (id: string) => `/courses/${id}`,
+    METADATA: (courseId: string, instanceId: string) => `/courses/${courseId}/instances/${instanceId}/metadata`,
     ASSIGN: (id: string) => `/courses/${id}/assign`,
-    UNASSIGN: (id: string) => `/courses/${id}/unassign`,
+    UNASSIGN: (courseId: string, instanceId: string) => `/courses/${courseId}/unassign/${instanceId}`,
     INSTANCES: (id: string) => `/courses/${id}/instances`,
+  },
+  // Course Assignments
+  COURSE_ASSIGNMENTS: {
+    BY_ID: (id: string) => `/course-assignments/${id}`,
   },
   // Quizzes
   QUIZZES: {
     BASE: '/quizzes',
     BY_ID: (id: string) => `/quizzes/${id}`,
     ASSIGN: (id: string) => `/quizzes/${id}/assign`,
-    UNASSIGN: (id: string) => `/quizzes/${id}/unassign`,
+    UNASSIGN: (quizId: string, instanceId: string) => `/quizzes/${quizId}/unassign/${instanceId}`,
     INSTANCES: (id: string) => `/quizzes/${id}/instances`,
   },
   // Notifications
   NOTIFICATIONS: {
     BASE: '/notifications',
+    RECENT: '/notifications/recent',        // ✅ For navbar panel (15 items)
     UNREAD_COUNT: '/notifications/unread-count',
     BY_ID: (id: string) => `/notifications/${id}`,
     MARK_READ: (id: string) => `/notifications/${id}/read`,
-    MARK_ALL_READ: '/notifications/mark-all-read',
+    MARK_ALL_READ: '/notifications/read-all',
+    DELETE_ALL: '/notifications/all',
   },
   // Invites
   INVITES: {
-    BASE: '/invites',
+    LIST: '/invites',
+    CREATE: '/invites',
     ACCEPT: '/invites/accept',
+    BY_ID: (id: string) => `/invites/${id}`,
+    RESEND: (id: string) => `/invites/${id}/resend`,
+    DELETE: (id: string) => `/invites/${id}`,
   },
 } as const;

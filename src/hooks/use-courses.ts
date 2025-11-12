@@ -23,8 +23,13 @@ export function useCourses(params: PaginationParams) {
     queryKey: ['courses', params],
     queryFn: async () => {
       const response = await courseService.getCourses(params);
-      return response.data;
+      const courses = Array.isArray(response.data) ? response.data : response.data?.data || [];
+      return courses;
     },
+    staleTime: 60000, // Consider data fresh for 60s
+    refetchOnMount: true, // Refetch when component mounts
+    refetchOnWindowFocus: true, // Refetch when window gains focus
+    // No polling - refetch only on actions (create/update/delete) ✅
   });
 }
 
@@ -39,8 +44,12 @@ export function useCreateCourse() {
       const response = await courseService.createCourse(data);
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all courses queries
+      await queryClient.invalidateQueries({ queryKey: ['courses'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Course created successfully');
     },
     onError: (error: Error) => {
@@ -60,8 +69,12 @@ export function useUpdateCourse() {
       const response = await courseService.updateCourse(id, data);
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all courses queries
+      await queryClient.invalidateQueries({ queryKey: ['courses'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Course updated successfully');
     },
     onError: (error: Error) => {
@@ -80,8 +93,12 @@ export function useDeleteCourse() {
     mutationFn: async (id: string) => {
       await courseService.deleteCourse(id);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all courses queries
+      await queryClient.invalidateQueries({ queryKey: ['courses'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Course deleted successfully');
     },
     onError: (error: Error) => {
@@ -100,8 +117,13 @@ export function useQuizzes(params: PaginationParams) {
     queryKey: ['quizzes', params],
     queryFn: async () => {
       const response = await courseService.getQuizzes(params);
-      return response.data;
+      const quizzes = Array.isArray(response.data) ? response.data : response.data?.data || [];
+      return quizzes;
     },
+    staleTime: 60000, // Consider data fresh for 60s
+    refetchOnMount: true, // Refetch when component mounts
+    refetchOnWindowFocus: true, // Refetch when window gains focus
+    // No polling - refetch only on actions (create/update/delete) ✅
   });
 }
 
@@ -116,8 +138,12 @@ export function useCreateQuiz() {
       const response = await courseService.createQuiz(data);
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all quizzes queries
+      await queryClient.refetchQueries({ queryKey: ['quizzes'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Quiz created successfully');
     },
     onError: (error: Error) => {
@@ -137,8 +163,12 @@ export function useUpdateQuiz() {
       const response = await courseService.updateQuiz(id, data);
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all quizzes queries
+      await queryClient.refetchQueries({ queryKey: ['quizzes'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Quiz updated successfully');
     },
     onError: (error: Error) => {
@@ -157,8 +187,12 @@ export function useDeleteQuiz() {
     mutationFn: async (id: string) => {
       await courseService.deleteQuiz(id);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+    onSuccess: async () => {
+      // Force immediate refetch of all quizzes queries
+      await queryClient.refetchQueries({ queryKey: ['quizzes'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Quiz deleted successfully');
     },
     onError: (error: Error) => {

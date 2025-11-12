@@ -3,14 +3,33 @@
  * Main application layout with sidebar and navbar
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './sidebar';
 import { Navbar } from './navbar';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth.store';
+import { getCurrentUser } from '@/api/auth.service';
 
 export function MainLayout() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const { user, setUser } = useAuthStore();
+
+  // Fetch user data on mount if not already loaded
+  useEffect(() => {
+    const fetchUser = async () => {
+      if (!user) {
+        try {
+          const response = await getCurrentUser();
+          setUser(response.data);
+        } catch (error) {
+          console.error('Failed to fetch user profile:', error);
+        }
+      }
+    };
+
+    fetchUser();
+  }, [user, setUser]);
 
   return (
     <div className="min-h-screen bg-slate-50">

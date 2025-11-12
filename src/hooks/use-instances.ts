@@ -1,35 +1,47 @@
 /**
- * Custom hooks for Instance data fetching
+ * Instance Hooks
+ * React Query hooks for instance management
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { instanceService } from '@/api/instance.service';
 import { toast } from 'sonner';
-import * as instanceService from '@/api/instance.service';
-import type { CreateInstanceRequest, UpdateInstanceRequest, PaginationParams } from '@/types';
+import type {
+  CreateInstanceRequest,
+  UpdateInstanceRequest,
+  InstancesListParams,
+  Instance,
+  InstanceStats,
+} from '@/types/instance.types';
+import type { PaginatedApiResponse } from '@/types';
 
 /**
  * Get instance statistics
  */
 export function useInstanceStats() {
-  return useQuery({
+  return useQuery<InstanceStats>({
     queryKey: ['instance-stats'],
     queryFn: async () => {
-      const response = await instanceService.getInstanceStats();
-      return response.data;
+      const response = await instanceService.getStats();
+      return response.data as unknown as InstanceStats;
     },
+    staleTime: 30000, // 30 seconds
   });
 }
 
 /**
- * Get all instances with pagination
+ * Get all instances with pagination and search
  */
-export function useInstances(params: PaginationParams) {
-  return useQuery({
+export function useInstances(params: InstancesListParams) {
+  return useQuery<PaginatedApiResponse<Instance>>({
     queryKey: ['instances', params],
     queryFn: async () => {
       const response = await instanceService.getInstances(params);
-      return response.data;
+      return response as unknown as PaginatedApiResponse<Instance>;
     },
+    staleTime: 60000, // 60 seconds
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -37,11 +49,11 @@ export function useInstances(params: PaginationParams) {
  * Get single instance by ID
  */
 export function useInstance(id: string) {
-  return useQuery({
+  return useQuery<Instance>({
     queryKey: ['instances', id],
     queryFn: async () => {
-      const response = await instanceService.getInstance(id);
-      return response.data;
+      const response = await instanceService.getInstanceById(id);
+      return response.data as unknown as Instance;
     },
     enabled: !!id,
   });
@@ -56,12 +68,17 @@ export function useCreateInstance() {
   return useMutation({
     mutationFn: async (data: CreateInstanceRequest) => {
       const response = await instanceService.createInstance(data);
-      return response.data;
+      // Interceptor already unwrapped, response is ApiResponse<Instance>
+      return response.data as unknown as Instance;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['instances'] });
-      queryClient.invalidateQueries({ queryKey: ['instance-stats'] });
-      toast.success('Instance created successfully');
+    onSuccess: async () => {
+      // Refetch instances list
+      await queryClient.refetchQueries({ queryKey: ['instances'] });
+      await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+      // Refetch notifications
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+      toast.success('Instance created successfully. Installation in progress...');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to create instance');
@@ -76,13 +93,18 @@ export function useUpdateInstance() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: UpdateInstanceRequest }) => {
+    mutationFn: async ({ id, ...data }: { id: string } & UpdateInstanceRequest) => {
       const response = await instanceService.updateInstance(id, data);
-      return response.data;
+      // Interceptor already unwrapped, response is ApiResponse<Instance>
+      return response.data as unknown as Instance;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['instances'] });
-      queryClient.invalidateQueries({ queryKey: ['instances', variables.id] });
+    onSuccess: async () => {
+      // Refetch instances list
+      await queryClient.refetchQueries({ queryKey: ['instances'] });
+      await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+      // Refetch notifications
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('Instance updated successfully');
     },
     onError: (error: Error) => {
@@ -101,10 +123,14 @@ export function useDeleteInstance() {
     mutationFn: async (id: string) => {
       await instanceService.deleteInstance(id);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['instances'] });
-      queryClient.invalidateQueries({ queryKey: ['instance-stats'] });
-      toast.success('Instance deleted successfully');
+    onSuccess: async () => {
+      // Refetch instances list
+      await queryClient.refetchQueries({ queryKey: ['instances'] });
+      await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+      // Refetch notifications
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+      toast.success('Instance deleted successfully. Uninstallation in progress...');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to delete instance');
@@ -119,14 +145,19 @@ export function useUploadInstanceLogo() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, file }: { id: string; file: File }) => {
-      const response = await instanceService.uploadInstanceLogo(id, file);
-      return response.data;
+    mutationFn: async ({ id, formData, suppressToast }: { id: string; formData: FormData; suppressToast?: boolean }) => {
+      const response = await instanceService.uploadLogo(id, formData);
+      // Interceptor already unwrapped, response is ApiResponse<Instance>
+      return { data: response.data as unknown as Instance, suppressToast };
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['instances'] });
-      queryClient.invalidateQueries({ queryKey: ['instances', variables.id] });
-      toast.success('Logo uploaded successfully');
+    onSuccess: async (result) => {
+      // Refetch instances list
+      await queryClient.refetchQueries({ queryKey: ['instances'] });
+      await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+      // Only show toast if not suppressed (e.g., when part of create flow)
+      if (!result.suppressToast) {
+        toast.success('Logo uploaded successfully');
+      }
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to upload logo');

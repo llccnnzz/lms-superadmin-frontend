@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LoginPage } from './pages/login.page';
 import { ForgotPasswordPage } from './pages/forgot-password.page';
 import { ResetPasswordPage } from './pages/reset-password.page';
+import { ActivateInvitePage } from './pages/activate-invite.page';
 import { DashboardPage } from './pages/dashboard.page';
 import { InstancesPage } from './pages/instances.page';
 import { BankCoursePage } from './pages/bank-course.page';
@@ -26,6 +27,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/activate-invite" element={<ActivateInvitePage />} />
 
         {/* Protected Routes with Main Layout */}
         <Route element={<ProtectedRoute />}>
