@@ -63,26 +63,33 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
     >
       {/* Header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-        {!isCollapsed && (
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-              <span className="text-sm font-bold text-white">LMS</span>
+        {!isCollapsed ? (
+          <>
+            <div className="flex items-center gap-3">
+              <img 
+                src="/lms-logo.png" 
+                alt="LMS Logo" 
+                className="h-10 w-auto"
+              />
+              <span className="font-semibold text-slate-900">LMS Superadmin</span>
             </div>
-            <span className="font-semibold text-slate-900">Super Admin</span>
-          </div>
+            <button
+              onClick={onToggle}
+              className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-100"
+              aria-label="Toggle sidebar"
+            >
+              <ChevronLeft className="h-5 w-5 text-slate-600 transition-transform" />
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={onToggle}
+            className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-100"
+            aria-label="Toggle sidebar"
+          >
+            <ChevronLeft className="h-5 w-5 text-slate-600 transition-transform rotate-180" />
+          </button>
         )}
-        <button
-          onClick={onToggle}
-          className={cn(
-            'flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-100',
-            isCollapsed && 'mx-auto'
-          )}
-          aria-label="Toggle sidebar"
-        >
-          <ChevronLeft
-            className={cn('h-5 w-5 text-slate-600 transition-transform', isCollapsed && 'rotate-180')}
-          />
-        </button>
       </div>
 
       {/* Navigation */}

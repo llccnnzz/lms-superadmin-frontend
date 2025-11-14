@@ -66,6 +66,14 @@ export function LoginPage() {
       <div className="w-full max-w-md">
         {/* Header */}
         <div className="mb-8 text-center">
+          {/* Logo */}
+          <div className="mb-6 flex justify-center">
+            <img 
+              src="/lms-logo.png" 
+              alt="LMS Logo" 
+              className="h-20 w-auto"
+            />
+          </div>
           <h1 className="text-3xl font-bold text-slate-900">LMS Super Admin</h1>
           <p className="mt-2 text-sm text-slate-600">Manage your learning management system</p>
         </div>
