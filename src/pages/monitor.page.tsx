@@ -4,10 +4,11 @@
  */
 
 import { useState, useMemo } from 'react';
-import { useMonitoring, useMonitoringStats, useRefreshAllMonitoring } from '@/hooks/use-monitoring';
+import { useMonitoring, useMonitoringStats, useRefreshAllMonitoring, useRefreshInstanceMonitoring } from '@/hooks/use-monitoring';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { InstanceDetailModal } from '@/components/monitoring';
 import {
   Table,
   TableBody,
@@ -29,12 +30,14 @@ import {
 
 export function MonitorPage() {
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const pageSize = 10;
 
   // Fetch monitoring data
-  const { data: monitoringData, isLoading } = useMonitoring({ page: currentPage, page_size: pageSize });
-  const { data: stats } = useMonitoringStats();
+  const { data: monitoringData, isLoading, isError: isMonitoringError } = useMonitoring({ page: currentPage, page_size: pageSize });
+  const { data: stats, isError: isStatsError } = useMonitoringStats();
   const refreshAllMutation = useRefreshAllMonitoring();
+  const refreshInstanceMutation = useRefreshInstanceMonitoring();
 
   const serverInstances = monitoringData?.data || [];
   const total = monitoringData?.meta?.total || 0;
@@ -58,12 +61,20 @@ export function MonitorPage() {
       bgColor: 'bg-green-50',
     },
     {
-      title: 'Offline Servers',
-      value: stats?.offline_servers?.toString() || '0',
+      title: 'Warning Servers',
+      value: stats?.warning_servers?.toString() || '0',
       status: 'warning',
       icon: AlertTriangle,
       color: 'text-yellow-600',
       bgColor: 'bg-yellow-50',
+    },
+    {
+      title: 'Offline Servers',
+      value: stats?.offline_servers?.toString() || '0',
+      status: 'error',
+      icon: WifiOff,
+      color: 'text-red-600',
+      bgColor: 'bg-red-50',
     },
     {
       title: 'Average Uptime',
@@ -72,6 +83,22 @@ export function MonitorPage() {
       icon: Activity,
       color: 'text-green-600',
       bgColor: 'bg-green-50',
+    },
+    {
+      title: 'Average CPU',
+      value: stats?.average_cpu ? `${stats.average_cpu.toFixed(1)}%` : '0%',
+      status: 'normal',
+      icon: Activity,
+      color: 'text-blue-600',
+      bgColor: 'bg-blue-50',
+    },
+    {
+      title: 'Average Memory',
+      value: stats?.average_memory ? `${stats.average_memory.toFixed(1)}%` : '0%',
+      status: 'normal',
+      icon: Activity,
+      color: 'text-purple-600',
+      bgColor: 'bg-purple-50',
     },
   ], [stats]);
 
@@ -91,15 +118,25 @@ export function MonitorPage() {
   };
 
   const getStatusIcon = (status: string) => {
-    return status === 'online' ? (
-      <Wifi className="h-4 w-4 text-green-600" />
-    ) : (
-      <WifiOff className="h-4 w-4 text-red-600" />
-    );
+    if (status === 'online') {
+      return <Wifi className="h-4 w-4 text-green-600" />;
+    } else if (status === 'warning') {
+      return <AlertTriangle className="h-4 w-4 text-yellow-600" />;
+    } else {
+      return <WifiOff className="h-4 w-4 text-red-600" />;
+    }
   };
 
   const getStatusColor = (status: string) => {
-    return status === 'online' ? 'bg-green-500' : 'bg-red-500';
+    if (status === 'online') return 'bg-green-500';
+    if (status === 'warning') return 'bg-yellow-500';
+    return 'bg-red-500';
+  };
+  
+  const getStatusBadgeVariant = (status: string): 'success' | 'warning' | 'error' => {
+    if (status === 'online') return 'success';
+    if (status === 'warning') return 'warning';
+    return 'error';
   };
 
   const getProgressBarColor = (value: string) => {
@@ -131,7 +168,7 @@ export function MonitorPage() {
       </div>
 
       {/* System Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
         {systemStats.map((stat) => (
           <Card key={stat.title}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -143,7 +180,12 @@ export function MonitorPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className={`text-2xl font-bold ${stat.color}`}>{stat.value}</div>
+              <div className={`text-2xl font-bold ${isStatsError ? 'text-slate-400' : stat.color}`}>
+                {isStatsError ? '-' : stat.value}
+              </div>
+              {isStatsError && (
+                <p className="text-xs text-slate-400 mt-1">Data unavailable</p>
+              )}
             </CardContent>
           </Card>
         ))}
@@ -166,9 +208,28 @@ export function MonitorPage() {
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
               <span className="ml-3 text-slate-600">Loading monitoring data...</span>
             </div>
+          ) : isMonitoringError ? (
+            <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+              <AlertTriangle className="h-12 w-12 mb-3 text-yellow-500" />
+              <p className="text-lg font-medium text-slate-700">Unable to load monitoring data</p>
+              <p className="text-sm mt-2">The backend monitoring service may not be running yet.</p>
+              <p className="text-sm text-slate-400 mt-1">Data will appear once the monitoring worker starts collecting metrics.</p>
+              <Button 
+                onClick={() => refreshAllMutation.mutate()} 
+                variant="outline" 
+                size="sm"
+                className="mt-4"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Try Again
+              </Button>
+            </div>
           ) : serverInstances.length === 0 ? (
-            <div className="flex items-center justify-center py-12 text-slate-500">
-              No monitoring data available
+            <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+              <Server className="h-12 w-12 mb-3 text-slate-300" />
+              <p className="text-lg font-medium text-slate-700">No monitoring data available</p>
+              <p className="text-sm mt-2">Monitoring data will appear here once instances are being monitored.</p>
+              <p className="text-sm text-slate-400 mt-1">The background worker collects data every 5 minutes.</p>
             </div>
           ) : (
             <Table>
@@ -199,9 +260,7 @@ export function MonitorPage() {
                     <TableCell>
                       <div className="flex items-center space-x-2">
                         <div className={`w-2 h-2 rounded-full ${getStatusColor(instance.status)}`} />
-                        <Badge
-                          variant={instance.status === 'online' ? 'success' : 'error'}
-                        >
+                        <Badge variant={getStatusBadgeVariant(instance.status)}>
                           {getStatusIcon(instance.status)}
                           <span className="ml-1 capitalize">{instance.status}</span>
                         </Badge>
@@ -252,11 +311,22 @@ export function MonitorPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
-                        <Button variant="ghost" size="sm" title="Refresh this instance">
-                          <RefreshCw className="h-4 w-4" />
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => refreshInstanceMutation.mutate(instance.instance_id)}
+                          disabled={refreshInstanceMutation.isPending}
+                          title="Refresh this instance"
+                        >
+                          <RefreshCw className={`h-4 w-4 ${refreshInstanceMutation.isPending ? 'animate-spin' : ''}`} />
                         </Button>
-                        <Button variant="ghost" size="sm" title="View logs">
-                          View Logs
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => setSelectedInstanceId(instance.instance_id)}
+                          title="View details"
+                        >
+                          View Details
                         </Button>
                       </div>
                     </TableCell>
@@ -265,8 +335,47 @@ export function MonitorPage() {
               </TableBody>
             </Table>
           )}
+          
+          {/* Pagination */}
+          {!isLoading && serverInstances.length > 0 && (
+            <div className="flex items-center justify-between mt-4 pt-4 border-t">
+              <div className="text-sm text-slate-600">
+                Showing {(currentPage - 1) * pageSize + 1} to{' '}
+                {Math.min(currentPage * pageSize, total)} of {total} servers
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+                <span className="flex items-center px-3 text-sm">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Instance Detail Modal */}
+      {selectedInstanceId && (
+        <InstanceDetailModal
+          instanceId={selectedInstanceId}
+          onClose={() => setSelectedInstanceId(null)}
+        />
+      )}
     </div>
   );
 }

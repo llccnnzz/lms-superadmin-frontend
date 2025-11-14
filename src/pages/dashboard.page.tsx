@@ -4,18 +4,24 @@
  */
 
 import { Server, CheckCircle, XCircle, Clock, Plus, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useInstanceStats, useInstances } from '@/hooks/use-instances';
+import { useDashboardStats, useRecentActivities } from '@/hooks/use-dashboard';
+import { useInstances } from '@/hooks/use-instances';
+import { formatTimeAgo } from '@/utils/date.utils';
 
 export function DashboardPage() {
+  const navigate = useNavigate();
+
   // ✅ REAL API CALLS
-  const { data: statsData, isLoading: statsLoading } = useInstanceStats();
+  const { data: statsData, isLoading: statsLoading } = useDashboardStats();
   const { data: instancesData, isLoading: instancesLoading } = useInstances({
     page: 1,
     page_size: 5,
   });
+  const { data: activitiesData, isLoading: activitiesLoading } = useRecentActivities(5);
 
   const stats = statsData || {
     total_instances: 0,
@@ -25,14 +31,7 @@ export function DashboardPage() {
   };
 
   const recentInstances = instancesData?.data || [];
-
-  // Mock activities (will come from backend logs later)
-  const recentActivities = [
-    { id: '1', action: 'New instance created', instance: 'School F', time: '2 minutes ago' },
-    { id: '2', action: 'Course assigned', instance: 'School A', time: '15 minutes ago' },
-    { id: '3', action: 'User invited', instance: 'School B', time: '1 hour ago' },
-    { id: '4', action: 'Instance updated', instance: 'School C', time: '2 hours ago' },
-  ];
+  const recentActivities = activitiesData?.activities || [];
 
   const getStatusBadge = (status: string) => {
     const styles = {
@@ -43,7 +42,7 @@ export function DashboardPage() {
     return styles[status as keyof typeof styles] || styles.offline;
   };
 
-  if (statsLoading || instancesLoading) {
+  if (statsLoading || instancesLoading || activitiesLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -129,7 +128,11 @@ export function DashboardPage() {
                 ))}
               </div>
               <div className="mt-4">
-                <Button variant="outline" className="w-full">
+                <Button 
+                  variant="outline" 
+                  className="w-full"
+                  onClick={() => navigate('/instances')}
+                >
                   View All Instances
                 </Button>
               </div>
@@ -157,9 +160,9 @@ export function DashboardPage() {
                       )}
                     </div>
                     <div className="flex-1 pb-4">
-                      <p className="text-sm font-medium text-slate-900">{activity.action}</p>
-                      <p className="text-sm text-slate-500">{activity.instance}</p>
-                      <p className="text-xs text-slate-400">{activity.time}</p>
+                      <p className="text-sm font-medium text-slate-900">{activity.description}</p>
+                      <p className="text-sm text-slate-500">{activity.instance_name}</p>
+                      <p className="text-xs text-slate-400">{formatTimeAgo(activity.timestamp)}</p>
                     </div>
                   </div>
                 ))}
@@ -177,19 +180,35 @@ export function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Button className="h-24 flex-col gap-2">
+            <Button 
+              variant="outline"
+              className="h-24 flex-col gap-2 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-600 transition-colors"
+              onClick={() => navigate('/instances')}
+            >
               <Plus className="h-6 w-6" />
               <span>Add Instance</span>
             </Button>
-            <Button variant="outline" className="h-24 flex-col gap-2">
+            <Button 
+              variant="outline" 
+              className="h-24 flex-col gap-2 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-600 transition-colors"
+              onClick={() => navigate('/bank-course')}
+            >
               <Plus className="h-6 w-6" />
               <span>Add Course</span>
             </Button>
-            <Button variant="outline" className="h-24 flex-col gap-2">
+            <Button 
+              variant="outline" 
+              className="h-24 flex-col gap-2 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-600 transition-colors"
+              onClick={() => navigate('/bank-course')}
+            >
               <Plus className="h-6 w-6" />
               <span>Add Quiz</span>
             </Button>
-            <Button variant="outline" className="h-24 flex-col gap-2">
+            <Button 
+              variant="outline" 
+              className="h-24 flex-col gap-2 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-600 transition-colors"
+              onClick={() => navigate('/invites')}
+            >
               <Plus className="h-6 w-6" />
               <span>Add Operator</span>
             </Button>

@@ -14,7 +14,6 @@
 
 import { useState, useMemo } from 'react';
 import { 
-  Plus, 
   Search, 
   Edit, 
   Trash2, 
@@ -24,8 +23,7 @@ import {
   ChevronRight, 
   Shield, 
   Loader2,
-  Eye,
-  EyeOff
+  UserPlus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,15 +32,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useInstances } from '@/hooks/use-instances';
 import { 
   useUserInstances, 
-  useCreateUserInstance, 
   useUpdateUserInstance, 
-  useDeleteUserInstance 
+  useDeleteUserInstance,
+  useRemoveAdmin
 } from '@/hooks/use-user-instances';
-import type { UserInstance, CreateUserInstanceRequest, UpdateUserInstanceRequest } from '@/types/user-instance.types';
+import { SelectUserModal } from '@/components/access-control';
+import type { UserInstance, UpdateUserInstanceRequest } from '@/types/user-instance.types';
 import type { Instance } from '@/types/instance.types';
 
 export function AccessControlPage() {
@@ -56,7 +54,7 @@ export function AccessControlPage() {
   const [userPages, setUserPages] = useState<Record<string, number>>({});
   
   // Dialog states
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isSelectUserModalOpen, setIsSelectUserModalOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
@@ -64,15 +62,11 @@ export function AccessControlPage() {
   const [selectedInstance, setSelectedInstance] = useState<Instance | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserInstance | null>(null);
   
-  // Form states
+  // Form states (for edit only)
   const [formData, setFormData] = useState({
-    instance_id: '',
     name: '',
-    email: '',
-    password: '',
-    role: 'admin' as 'admin' | 'manager',
+    is_active: true,
   });
-  const [showPassword, setShowPassword] = useState(false);
   
   // Constants
   const INSTANCES_PER_PAGE = 5;
@@ -89,9 +83,9 @@ export function AccessControlPage() {
   });
   
   // Mutations
-  const createMutation = useCreateUserInstance();
   const updateMutation = useUpdateUserInstance();
   const deleteMutation = useDeleteUserInstance();
+  const removeMutation = useRemoveAdmin();
   
   const isLoading = instancesLoading || usersLoading;
   
@@ -183,31 +177,24 @@ export function AccessControlPage() {
     }));
   };
   
-  // Open add dialog
-  const openAddDialog = (instance: Instance) => {
+  // Open select user modal
+  const openSelectUserModal = (instance: Instance) => {
     setSelectedInstance(instance);
-    setFormData({
-      instance_id: instance.id,
-      name: '',
-      email: '',
-      password: '',
-      role: 'admin',
-    });
-    setShowPassword(false);
-    setIsAddDialogOpen(true);
+    setIsSelectUserModalOpen(true);
+  };
+
+  // Handle success after assigning
+  const handleAssignSuccess = () => {
+    // Data will be refreshed automatically by React Query
   };
   
   // Open edit dialog
   const openEditDialog = (user: UserInstance) => {
     setSelectedUser(user);
     setFormData({
-      instance_id: user.instance_id,
       name: user.name,
-      email: user.email,
-      password: '',
-      role: user.role,
+      is_active: user.is_active,
     });
-    setShowPassword(false);
     setIsEditDialogOpen(true);
   };
   
@@ -217,23 +204,6 @@ export function AccessControlPage() {
     setIsDeleteDialogOpen(true);
   };
   
-  // Create user handler
-  const handleCreate = async () => {
-    try {
-      const data: CreateUserInstanceRequest = {
-        instance_id: formData.instance_id,
-        name: formData.name,
-        email: formData.email,
-        password: formData.password,
-        role: formData.role,
-      };
-      await createMutation.mutateAsync(data);
-      setIsAddDialogOpen(false);
-      setFormData({ instance_id: '', name: '', email: '', password: '', role: 'admin' });
-    } catch {
-      // Error handled by mutation
-    }
-  };
   
   // Update user handler
   const handleUpdate = async () => {
@@ -242,8 +212,7 @@ export function AccessControlPage() {
     try {
       const data: UpdateUserInstanceRequest = {
         name: formData.name,
-        email: formData.email,
-        role: formData.role,
+        is_active: formData.is_active,
       };
       await updateMutation.mutateAsync({ id: selectedUser.id, data });
       setIsEditDialogOpen(false);
@@ -253,17 +222,32 @@ export function AccessControlPage() {
     }
   };
   
-  // Delete user handler
+  // Delete user handler (removes admin role)
   const handleDelete = async () => {
     if (!selectedUser) return;
     
     try {
-      await deleteMutation.mutateAsync(selectedUser.id);
+      // Use removeMutation which calls SSH to remove admin role
+      await removeMutation.mutateAsync({
+        instanceId: selectedUser.instance_id,
+        lmsUserId: selectedUser.lms_user_id
+      });
       setIsDeleteDialogOpen(false);
       setSelectedUser(null);
     } catch {
       // Error handled by mutation
     }
+  };
+
+  // Format date helper
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
   
   // ===== RENDER LOADING STATE =====
@@ -341,9 +325,9 @@ export function AccessControlPage() {
                         <CardDescription className="text-sm">{instance.address}</CardDescription>
                       </div>
                     </div>
-                    <Button size="sm" onClick={() => openAddDialog(instance)}>
-                      <Plus className="mr-1 h-3 w-3" />
-                      Add User
+                    <Button size="sm" onClick={() => openSelectUserModal(instance)}>
+                      <UserPlus className="mr-1 h-3 w-3" />
+                      Add Admin
                     </Button>
                   </div>
                 </CardHeader>
@@ -374,9 +358,10 @@ export function AccessControlPage() {
                           variant="outline"
                           size="sm"
                           className="mt-3"
-                          onClick={() => openAddDialog(instance)}
+                          onClick={() => openSelectUserModal(instance)}
                         >
-                          Add First User
+                          <UserPlus className="mr-2 h-4 w-4" />
+                          Assign First Admin
                         </Button>
                       )}
                     </div>
@@ -528,104 +513,22 @@ export function AccessControlPage() {
         )}
       </div>
       
-      {/* Add User Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Add User to {selectedInstance?.name}</DialogTitle>
-            <DialogDescription>Create a new operator account for this instance</DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Full Name *</Label>
-              <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="John Doe"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="email">Email *</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                placeholder="john@school.com"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="password">Password *</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                  placeholder="••••••••"
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="role">Role *</Label>
-              <Select
-                value={formData.role}
-                onValueChange={(value: 'admin' | 'manager') => setFormData(prev => ({ ...prev, role: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="manager">Manager</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleCreate}
-              disabled={!formData.name || !formData.email || !formData.password || createMutation.isPending}
-            >
-              {createMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create User
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Select User Modal */}
+      {selectedInstance && (
+        <SelectUserModal
+          isOpen={isSelectUserModalOpen}
+          onClose={() => setIsSelectUserModalOpen(false)}
+          instance={selectedInstance}
+          onSuccess={handleAssignSuccess}
+        />
+      )}
       
       {/* Edit User Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Edit User</DialogTitle>
-            <DialogDescription>Update user information</DialogDescription>
+            <DialogTitle>Edit Administrator</DialogTitle>
+            <DialogDescription>Update administrator information and status</DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4 py-4">
@@ -639,31 +542,21 @@ export function AccessControlPage() {
               />
             </div>
             
-            <div className="space-y-2">
-              <Label htmlFor="edit-email">Email *</Label>
-              <Input
-                id="edit-email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                placeholder="john@school.com"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="edit-role">Role *</Label>
-              <Select
-                value={formData.role}
-                onValueChange={(value: 'admin' | 'manager') => setFormData(prev => ({ ...prev, role: value }))}
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="edit-active">Active Status</Label>
+                <p className="text-sm text-slate-500">
+                  Enable or disable admin access
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={formData.is_active ? "default" : "outline"}
+                size="sm"
+                onClick={() => setFormData(prev => ({ ...prev, is_active: !prev.is_active }))}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="manager">Manager</SelectItem>
-                </SelectContent>
-              </Select>
+                {formData.is_active ? "Active" : "Inactive"}
+              </Button>
             </div>
           </div>
           
@@ -673,7 +566,7 @@ export function AccessControlPage() {
             </Button>
             <Button 
               onClick={handleUpdate}
-              disabled={!formData.name || !formData.email || updateMutation.isPending}
+              disabled={!formData.name || updateMutation.isPending}
             >
               {updateMutation.isPending ? (
                 <>
@@ -683,7 +576,7 @@ export function AccessControlPage() {
               ) : (
                 <>
                   <Edit className="mr-2 h-4 w-4" />
-                  Update User
+                  Update Admin
                 </>
               )}
             </Button>

@@ -6,6 +6,8 @@
 import { apiClient } from './client';
 import type {
   UserInstance,
+  LMSUser,
+  AssignUserInstanceRequest,
   CreateUserInstanceRequest,
   UpdateUserInstanceRequest,
   UserInstanceListParams,
@@ -70,6 +72,43 @@ class UserInstanceService {
     // For now, we'll use update
     const response = await apiClient.patch(`${this.basePath}/${id}/status`, { is_active: isActive });
     return response.data as unknown as UserInstance;
+  }
+
+  // ===== NEW METHODS FOR SSH INJECTION PATTERN =====
+
+  /**
+   * Fetch available users from LMS instance via SSH
+   * GET /api/v1/instances/:instanceId/users
+   */
+  async fetchInstanceUsers(instanceId: string) {
+    const response = await apiClient.get(`/instances/${instanceId}/users`);
+    return response.data as unknown as LMSUser[];
+  }
+
+  /**
+   * Assign user as instance administrator
+   * POST /api/v1/instances/:instanceId/admins
+   */
+  async assignAdmin(instanceId: string, data: AssignUserInstanceRequest) {
+    const response = await apiClient.post(`/instances/${instanceId}/admins`, data);
+    return response.data as unknown as UserInstance;
+  }
+
+  /**
+   * Get all admins for an instance
+   * GET /api/v1/instances/:instanceId/admins
+   */
+  async getInstanceAdmins(instanceId: string) {
+    const response = await apiClient.get(`/instances/${instanceId}/admins`);
+    return response.data as unknown as UserInstance[];
+  }
+
+  /**
+   * Remove admin from instance
+   * DELETE /api/v1/instances/:instanceId/admins/:lmsUserId
+   */
+  async removeAdmin(instanceId: string, lmsUserId: number) {
+    await apiClient.delete(`/instances/${instanceId}/admins/${lmsUserId}`);
   }
 }
 

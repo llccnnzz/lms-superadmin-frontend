@@ -12,10 +12,3 @@ export interface Notification {
   is_read: boolean;
   created_at: string;
 }
-
-export interface CreateNotificationRequest {
-  user_id: string;
-  title: string;
-  message: string;
-  type: NotificationType;
-}

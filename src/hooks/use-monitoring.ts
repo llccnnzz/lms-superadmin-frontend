@@ -26,6 +26,8 @@ export function useMonitoringStats() {
     },
     staleTime: 30000, // 30 seconds
     refetchInterval: 60000, // Auto-refresh every 60 seconds
+    retry: false, // Don't retry on error to prevent loops
+    refetchOnWindowFocus: false, // Disable auto-refetch on window focus to prevent error loops
   });
 }
 
@@ -42,7 +44,8 @@ export function useMonitoring(params: MonitoringListParams) {
     staleTime: 30000, // 30 seconds
     refetchInterval: 60000, // Auto-refresh every 60 seconds
     refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false, // Disable auto-refetch on window focus to prevent error loops
+    retry: false, // Don't retry on error to prevent loops
   });
 }
 

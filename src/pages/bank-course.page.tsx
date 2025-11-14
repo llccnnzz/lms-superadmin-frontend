@@ -4,9 +4,10 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, BookOpen, FileQuestion, Loader2, Calendar, User, ChevronLeft, ChevronRight} from 'lucide-react';
+import { Plus, Search, Edit, Trash2, BookOpen, FileQuestion, Loader2, Calendar, User, ChevronLeft, ChevronRight, List} from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AssignCourseButton } from '@/components/courses';
+import { AssignQuizButton, CreateQuizForm, EditQuizForm, ManageQuestionsDialog } from '@/components/quizzes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,18 +19,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
-import type { Course, Quiz, QuizQuestion } from '@/types';
+import type { Course, Quiz } from '@/types';
 import {
   useCourses,
   useCreateCourse,
   useUpdateCourse,
   useDeleteCourse,
+} from '@/hooks/use-courses';
+import {
   useQuizzes,
   useCreateQuiz,
   useUpdateQuiz,
   useDeleteQuiz,
-} from '@/hooks/use-courses';
+} from '@/hooks/use-quiz';
 
 // Validation schemas
 const courseSchema = z.object({
@@ -58,82 +60,7 @@ const courseSchema = z.object({
   }
 );
 
-const quizSchema = z.object({
-  title: z.string().min(3, 'Title must be at least 3 characters'),
-  subject: z.string().min(2, 'Subject must be at least 2 characters'),
-});
-
 type CourseFormData = z.infer<typeof courseSchema>;
-type QuizFormData = z.infer<typeof quizSchema>;
-
-// Question Modal Component (Click to open instead of hover)
-function QuestionModal({ questions }: { questions: QuizQuestion[] }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
-      <Badge 
-        variant="secondary" 
-        className="bg-green-50 text-green-700 hover:bg-green-100 cursor-pointer"
-        onClick={() => setIsOpen(true)}
-      >
-        {questions.length} Q
-      </Badge>
-
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileQuestion className="h-5 w-5 text-green-600" />
-              Quiz Questions ({questions.length})
-            </DialogTitle>
-            <DialogDescription>
-              View all questions for this quiz
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-2">
-            {questions.map((q: QuizQuestion, idx: number) => (
-              <div key={idx} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="mb-2 flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-700">Question {idx + 1}:</span>
-                  <Badge variant="secondary" className="bg-green-50 text-green-700">
-                    {q.points || 10} points
-                  </Badge>
-                </div>
-                <p className="text-base text-slate-900 mb-3">{q.question || 'No question text'}</p>
-                {q.options && q.options.length > 0 && (
-                  <div className="space-y-1 mb-3">
-                    <p className="text-xs font-medium text-slate-600">Options:</p>
-                    {q.options.map((option, optIdx) => (
-                      <div 
-                        key={optIdx} 
-                        className={`text-sm px-3 py-1.5 rounded ${
-                          option === q.correct_answer 
-                            ? 'bg-green-100 text-green-800 font-medium' 
-                            : 'bg-white text-slate-700'
-                        }`}
-                      >
-                        {String.fromCharCode(65 + optIdx)}. {option}
-                        {option === q.correct_answer && ' ✓'}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {q.correct_answer && !q.options && (
-                  <div className="mt-2 rounded bg-green-50 px-3 py-2">
-                    <p className="text-sm text-green-800">
-                      <span className="font-medium">✓ Correct Answer:</span> {q.correct_answer}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
 
 export function BankCoursePage() {
   const queryClient = useQueryClient();
@@ -160,8 +87,9 @@ export function BankCoursePage() {
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const [isAddQuizOpen, setIsAddQuizOpen] = useState(false);
   const [isEditQuizOpen, setIsEditQuizOpen] = useState(false);
+  const [isManageQuestionsOpen, setIsManageQuestionsOpen] = useState(false);
   const [isDeleteQuizOpen, setIsDeleteQuizOpen] = useState(false);
-  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [quizToDelete, setQuizToDelete] = useState<string | null>(null);
 
   // Reset pagination when search changes
   useEffect(() => {
@@ -227,10 +155,6 @@ export function BankCoursePage() {
     resolver: zodResolver(courseSchema),
   });
 
-  const quizForm = useForm<QuizFormData>({
-    resolver: zodResolver(quizSchema),
-  });
-
   // ✅ REAL API HANDLERS
   const handleAddCourse = async (data: CourseFormData) => {
     await createCourseMutation.mutateAsync(data);
@@ -252,55 +176,24 @@ export function BankCoursePage() {
     setSelectedCourse(null);
   };
 
-  // ✅ REAL QUIZ HANDLERS
-  const handleAddQuiz = async (data: QuizFormData) => {
-    // Validate at least 1 question
-    if (quizQuestions.length === 0) {
-      toast.error('Please add at least one question');
-      return;
-    }
-    console.log('🎯 Creating quiz with data:', { ...data, questions: quizQuestions });
-    await createQuizMutation.mutateAsync({ ...data, questions: quizQuestions });
+  // ✅ QUIZ HANDLERS
+  const handleAddQuiz = async (data: any) => {
+    await createQuizMutation.mutateAsync(data);
     setIsAddQuizOpen(false);
-    quizForm.reset();
-    setQuizQuestions([]);
   };
 
-  const handleEditQuiz = async (data: QuizFormData) => {
+  const handleEditQuiz = async (data: any) => {
     if (!selectedQuiz) return;
-    await updateQuizMutation.mutateAsync({ id: selectedQuiz.id, data: { ...data, questions: quizQuestions } });
+    await updateQuizMutation.mutateAsync({ id: selectedQuiz.id, data });
     setIsEditQuizOpen(false);
-    quizForm.reset();
-  };
-
-  const handleDeleteQuiz = async () => {
-    if (!selectedQuiz) return;
-    await deleteQuizMutation.mutateAsync(selectedQuiz.id);
-    setIsDeleteQuizOpen(false);
     setSelectedQuiz(null);
   };
 
-  const addQuestion = () => {
-    setQuizQuestions([
-      ...quizQuestions,
-      {
-        question: '',
-        type: 'multiple_choice',
-        options: ['', '', '', ''],
-        correct_answer: '',
-        points: 10,
-      },
-    ]);
-  };
-
-  const removeQuestion = (index: number) => {
-    setQuizQuestions(quizQuestions.filter((_, i) => i !== index));
-  };
-
-  const updateQuestion = (index: number, field: string, value: unknown) => {
-    const updated = [...quizQuestions];
-    (updated[index] as unknown as Record<string, unknown>)[field] = value;
-    setQuizQuestions(updated);
+  const handleDeleteQuiz = async () => {
+    if (!quizToDelete) return;
+    await deleteQuizMutation.mutateAsync(quizToDelete);
+    setIsDeleteQuizOpen(false);
+    setQuizToDelete(null);
   };
 
   return (
@@ -434,6 +327,12 @@ export function BankCoursePage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
+                              <AssignCourseButton 
+                                course={course} 
+                                onSuccess={() => {
+                                  queryClient.invalidateQueries({ queryKey: ['courses'] });
+                                }}
+                              />
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -468,12 +367,6 @@ export function BankCoursePage() {
                               >
                                 <Trash2 className="h-4 w-4 text-red-600" />
                               </Button>
-                              <AssignCourseButton 
-                                course={course} 
-                                onSuccess={() => {
-                                  queryClient.invalidateQueries({ queryKey: ['courses'] });
-                                }}
-                              />
                             </div>
                           </TableCell>
                         </TableRow>
@@ -633,7 +526,14 @@ export function BankCoursePage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <QuestionModal questions={quiz.questions || []} />
+                            <div className="flex items-center gap-2">
+                              <Badge variant="secondary" className="bg-green-50 text-green-700">
+                                {quiz.questions_count || 0} Q
+                              </Badge>
+                              <Badge variant="secondary" className="bg-blue-50 text-blue-700">
+                                {quiz.total_points || 0} pts
+                              </Badge>
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
@@ -656,16 +556,26 @@ export function BankCoursePage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
+                              <AssignQuizButton 
+                                quiz={quiz}
+                                onSuccess={() => queryClient.invalidateQueries({ queryKey: ['quizzes'] })}
+                              />
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => {
                                   setSelectedQuiz(quiz);
-                                  quizForm.reset({
-                                    title: quiz.title,
-                                    subject: quiz.subject,
-                                  });
-                                  setQuizQuestions(quiz.questions || []);
+                                  setIsManageQuestionsOpen(true);
+                                }}
+                                title="Manage questions"
+                              >
+                                <List className="h-4 w-4 text-blue-600" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedQuiz(quiz);
                                   setIsEditQuizOpen(true);
                                 }}
                                 title="Edit quiz"
@@ -676,7 +586,7 @@ export function BankCoursePage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => {
-                                  setSelectedQuiz(quiz);
+                                  setQuizToDelete(quiz.id);
                                   setIsDeleteQuizOpen(true);
                                 }}
                                 title="Delete quiz"
@@ -1081,249 +991,49 @@ export function BankCoursePage() {
         </DialogContent>
       </Dialog>
 
-      {/* Add Quiz Dialog - Simplified version */}
-      <Dialog open={isAddQuizOpen} onOpenChange={setIsAddQuizOpen}>
-        <DialogContent onClose={() => setIsAddQuizOpen(false)}>
-          <DialogHeader>
-            <DialogTitle>Add New Quiz</DialogTitle>
-            <DialogDescription>Create a new quiz for your library</DialogDescription>
-          </DialogHeader>
+      {/* Add Quiz Dialog - Use CreateQuizForm Component */}
+      <CreateQuizForm
+        isOpen={isAddQuizOpen}
+        onClose={() => setIsAddQuizOpen(false)}
+        onSubmit={handleAddQuiz}
+        isSubmitting={createQuizMutation.isPending}
+      />
 
-          <form onSubmit={quizForm.handleSubmit(handleAddQuiz)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="quiz-title" required>Title</Label>
-              <Input
-                id="quiz-title"
-                placeholder="Enter quiz title"
-                error={quizForm.formState.errors.title?.message}
-                {...quizForm.register('title')}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="quiz-subject">Subject *</Label>
-              <Input
-                id="quiz-subject"
-                placeholder="Enter quiz subject (e.g., Mathematics, Science)"
-                {...quizForm.register('subject')}
-              />
-              {quizForm.formState.errors.subject && (
-                <p className="text-sm text-red-600">{quizForm.formState.errors.subject.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Questions ({quizQuestions.length})</Label>
-                <Button type="button" size="sm" onClick={addQuestion}>
-                  <Plus className="mr-1 h-3 w-3" />
-                  Add Question
-                </Button>
-              </div>
-
-              {quizQuestions.length > 0 && (
-                <div className="space-y-3 rounded-lg border border-slate-200 p-3 max-h-96 overflow-y-auto">
-                  {quizQuestions.map((q, idx) => (
-                    <div key={idx} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-slate-900">Question {idx + 1}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeQuestion(idx)}
-                        >
-                          <Trash2 className="h-4 w-4 text-red-600" />
-                        </Button>
-                      </div>
-                      
-                      {/* Question Text */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600">Question Text *</Label>
-                        <Input
-                          placeholder="Enter your question"
-                          value={q.question}
-                          onChange={(e) => updateQuestion(idx, 'question', e.target.value)}
-                        />
-                      </div>
-
-                      {/* Points */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600">Points *</Label>
-                        <Input
-                          type="number"
-                          min="1"
-                          placeholder="10"
-                          value={q.points || 10}
-                          onChange={(e) => updateQuestion(idx, 'points', parseInt(e.target.value) || 10)}
-                        />
-                      </div>
-
-                      {/* Options */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600 mb-1 block">Options (for multiple choice)</Label>
-                        <div className="grid grid-cols-2 gap-2">
-                          {[0, 1, 2, 3].map((optIdx) => (
-                            <Input
-                              key={optIdx}
-                              placeholder={`Option ${optIdx + 1}`}
-                              value={q.options?.[optIdx] || ''}
-                              onChange={(e) => {
-                                const newOptions = [...(q.options || ['', '', '', ''])];
-                                newOptions[optIdx] = e.target.value;
-                                updateQuestion(idx, 'options', newOptions);
-                              }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Correct Answer */}
-                      <div>
-                        <Label className="text-xs text-slate-600">Correct Answer *</Label>
-                        <Input
-                          placeholder="Enter correct answer"
-                          value={q.correct_answer || ''}
-                          onChange={(e) => updateQuestion(idx, 'correct_answer', e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsAddQuizOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Create Quiz</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Quiz Dialog - With Question Editing */}
+      {/* Edit Quiz Dialog */}
       <Dialog open={isEditQuizOpen} onOpenChange={setIsEditQuizOpen}>
-        <DialogContent onClose={() => setIsEditQuizOpen(false)} className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Quiz</DialogTitle>
-            <DialogDescription>Update quiz information and questions</DialogDescription>
+            <DialogDescription>
+              Update quiz basic information. To edit questions, use the question management feature.
+            </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={quizForm.handleSubmit(handleEditQuiz)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-quiz-title" required>Title</Label>
-              <Input
-                id="edit-quiz-title"
-                error={quizForm.formState.errors.title?.message}
-                {...quizForm.register('title')}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-quiz-subject">Subject *</Label>
-              <Input
-                id="edit-quiz-subject"
-                placeholder="Enter quiz subject"
-                {...quizForm.register('subject')}
-              />
-              {quizForm.formState.errors.subject && (
-                <p className="text-sm text-red-600">{quizForm.formState.errors.subject.message}</p>
-              )}
-            </div>
-
-            {/* Questions Section */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Questions ({quizQuestions.length})</Label>
-                <Button type="button" size="sm" onClick={addQuestion}>
-                  <Plus className="mr-1 h-3 w-3" />
-                  Add Question
-                </Button>
-              </div>
-
-              {quizQuestions.length > 0 && (
-                <div className="space-y-3 rounded-lg border border-slate-200 p-3 max-h-96 overflow-y-auto">
-                  {quizQuestions.map((q, idx) => (
-                    <div key={idx} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-slate-900">Question {idx + 1}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeQuestion(idx)}
-                        >
-                          <Trash2 className="h-4 w-4 text-red-600" />
-                        </Button>
-                      </div>
-                      
-                      {/* Question Text */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600">Question Text *</Label>
-                        <Input
-                          placeholder="Enter your question"
-                          value={q.question}
-                          onChange={(e) => updateQuestion(idx, 'question', e.target.value)}
-                        />
-                      </div>
-
-                      {/* Points */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600">Points *</Label>
-                        <Input
-                          type="number"
-                          min="1"
-                          placeholder="10"
-                          value={q.points || 10}
-                          onChange={(e) => updateQuestion(idx, 'points', parseInt(e.target.value) || 10)}
-                        />
-                      </div>
-
-                      {/* Options */}
-                      <div className="mb-2">
-                        <Label className="text-xs text-slate-600 mb-1 block">Options (for multiple choice)</Label>
-                        <div className="grid grid-cols-2 gap-2">
-                          {[0, 1, 2, 3].map((optIdx) => (
-                            <Input
-                              key={optIdx}
-                              placeholder={`Option ${optIdx + 1}`}
-                              value={q.options?.[optIdx] || ''}
-                              onChange={(e) => {
-                                const newOptions = [...(q.options || ['', '', '', ''])];
-                                newOptions[optIdx] = e.target.value;
-                                updateQuestion(idx, 'options', newOptions);
-                              }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Correct Answer */}
-                      <div>
-                        <Label className="text-xs text-slate-600">Correct Answer *</Label>
-                        <Input
-                          placeholder="Enter correct answer"
-                          value={q.correct_answer || ''}
-                          onChange={(e) => updateQuestion(idx, 'correct_answer', e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditQuizOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Save Changes</Button>
-            </DialogFooter>
-          </form>
+          {selectedQuiz && (
+            <EditQuizForm
+              quiz={selectedQuiz}
+              onSubmit={handleEditQuiz}
+              onCancel={() => {
+                setIsEditQuizOpen(false);
+                setSelectedQuiz(null);
+              }}
+              isSubmitting={updateQuizMutation.isPending}
+            />
+          )}
         </DialogContent>
       </Dialog>
+
+      {/* Manage Questions Dialog */}
+      {selectedQuiz && (
+        <ManageQuestionsDialog
+          quiz={selectedQuiz}
+          isOpen={isManageQuestionsOpen}
+          onClose={() => {
+            setIsManageQuestionsOpen(false);
+            setSelectedQuiz(null);
+          }}
+        />
+      )}
 
       {/* Delete Quiz Dialog */}
       <Dialog open={isDeleteQuizOpen} onOpenChange={setIsDeleteQuizOpen}>
@@ -1331,7 +1041,7 @@ export function BankCoursePage() {
           <DialogHeader>
             <DialogTitle>Delete Quiz</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{selectedQuiz?.title}"? This action cannot be undone.
+              Are you sure you want to delete this quiz? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
 

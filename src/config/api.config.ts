@@ -20,11 +20,16 @@ export const ENDPOINTS = {
     ME: '/users/me',
     CHANGE_PASSWORD: '/users/me/password',
   },
+  // Dashboard
+  DASHBOARD: {
+    STATS: '/dashboard/stats',
+  },
   // Instances
   INSTANCES: {
     LIST: '/instances',
     CREATE: '/instances',
     STATS: '/instances/stats',
+    ACTIVITIES: '/instances/activities',
     BY_ID: (id: string) => `/instances/${id}`,
     HEALTH: (id: string) => `/instances/${id}/health`,
     LOGS: (id: string) => `/instances/${id}/logs`,
@@ -47,9 +52,19 @@ export const ENDPOINTS = {
   QUIZZES: {
     BASE: '/quizzes',
     BY_ID: (id: string) => `/quizzes/${id}`,
+    // Question management
+    ADD_QUESTION: (quizId: string) => `/quizzes/${quizId}/questions`,
+    UPDATE_QUESTION: (quizId: string, questionId: string) => `/quizzes/${quizId}/questions/${questionId}`,
+    DELETE_QUESTION: (quizId: string, questionId: string) => `/quizzes/${quizId}/questions/${questionId}`,
+    // Assignment
+    INSTANCE_COURSES: (quizId: string, instanceId: string) => `/quizzes/${quizId}/instances/${instanceId}/courses`,
     ASSIGN: (id: string) => `/quizzes/${id}/assign`,
     UNASSIGN: (quizId: string, instanceId: string) => `/quizzes/${quizId}/unassign/${instanceId}`,
     INSTANCES: (id: string) => `/quizzes/${id}/instances`,
+  },
+  // Quiz Assignments
+  QUIZ_ASSIGNMENTS: {
+    BY_ID: (id: string) => `/quiz-assignments/${id}`,
   },
   // Notifications
   NOTIFICATIONS: {

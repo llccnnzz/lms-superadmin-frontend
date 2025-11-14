@@ -44,10 +44,19 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
 
   const loadInstances = async () => {
     try {
-      const response = await instanceService.getInstances({ page: 1, page_size: 100 });
-      setInstances(response.data.data);
+      const response: any = await instanceService.getInstances({ page: 1, page_size: 100 });
+      console.log('[AssignCourseWizard] loadInstances response:', response);
+      
+      // Handle response structure: interceptor returns { status, message, data }
+      // where data contains { data: [...], meta: {...} }
+      const instances = response?.data?.data || [];
+      console.log('[AssignCourseWizard] instances:', instances);
+      
+      setInstances(instances);
     } catch (error) {
+      console.error('[AssignCourseWizard] loadInstances error:', error);
       toast.error('Failed to load instances');
+      setInstances([]); // Set empty array on error to prevent undefined
     }
   };
 

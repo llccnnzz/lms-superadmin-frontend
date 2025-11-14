@@ -14,6 +14,7 @@ export interface Instance {
   status: InstanceStatus;
   logo_url?: string;
   uptime?: string;
+  stats_uptime?: number;
   last_health_check_at?: string;
   created_at: string;
   updated_at: string;
@@ -59,9 +60,4 @@ export interface InstancesListParams {
   page?: number;
   page_size?: number;
   search?: string;
-}
-
-export interface InstanceCredentials {
-  mysql_root_password: string;
-  mysql_user_password: string;
 }

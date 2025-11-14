@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 * {
-  border-color: theme(colors.slate.200);
+  border-color: theme("colors.slate.200");
 }
 
 body {

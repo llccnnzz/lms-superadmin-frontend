@@ -114,11 +114,16 @@ export interface CourseAssignment {
   completed_at?: string;
 }
 
-export interface Quiz {
+/**
+ * @deprecated Use types from quiz.types.ts instead
+ * These are legacy quiz types (OLD JSONB format)
+ * Kept for backward compatibility only
+ */
+export interface QuizLegacy {
   id: string;
   title: string;
   subject: string;
-  questions: QuizQuestion[];
+  questions: QuizQuestionLegacy[];
   author_id: string;
   author_name: string;
   stats_instance_count: number;
@@ -126,7 +131,10 @@ export interface Quiz {
   updated_at: string;
 }
 
-export interface QuizQuestion {
+/**
+ * @deprecated Use QuizQuestion from quiz.types.ts instead
+ */
+export interface QuizQuestionLegacy {
   question: string;
   type?: 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
   options?: string[];
@@ -138,18 +146,27 @@ export interface QuizQuestion {
   [key: string]: any;
 }
 
-export interface CreateQuizRequest {
+/**
+ * @deprecated Use CreateQuizRequest from quiz.types.ts instead
+ */
+export interface CreateQuizRequestLegacy {
   title: string;
   subject: string;
-  questions: QuizQuestion[];
+  questions: QuizQuestionLegacy[];
 }
 
-export interface UpdateQuizRequest {
+/**
+ * @deprecated Use UpdateQuizRequest from quiz.types.ts instead
+ */
+export interface UpdateQuizRequestLegacy {
   title?: string;
   subject?: string;
-  questions?: QuizQuestion[];
+  questions?: QuizQuestionLegacy[];
 }
 
+/**
+ * @deprecated Use QuizAssignRequest from quiz.types.ts instead
+ */
 export interface AssignToInstanceRequest {
   instance_id: string;
 }

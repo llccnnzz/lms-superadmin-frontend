@@ -3,30 +3,55 @@
  * Type definitions for user instances (school admins)
  */
 
+// LMS User from SSH fetch
+export interface LMSUser {
+  id: number;
+  name: string;
+  email: string;
+  userable_type: string | null;
+  userable_id: number | null;
+  is_active: boolean;
+  roles: string[];
+  is_admin: boolean;
+}
+
+// User Instance (Admin assigned to instance)
 export interface UserInstance {
   id: string;
   instance_id: string;
   instance_name: string;
+  lms_user_id: number;
   email: string;
   name: string;
-  role: 'admin' | 'manager';
+  role: string;
   is_active: boolean;
+  assigned_by: string;
+  assigned_by_name: string;
+  assigned_at: string;
   created_at: string;
   updated_at: string;
 }
 
+// Assign user as admin (SSH injection)
+export interface AssignUserInstanceRequest {
+  lms_user_id: number;
+  name: string;
+  email: string;
+}
+
+// Update user instance (only name & is_active)
+export interface UpdateUserInstanceRequest {
+  name?: string;
+  is_active?: boolean;
+}
+
+// DEPRECATED: Old password-based creation
 export interface CreateUserInstanceRequest {
   instance_id: string;
   email: string;
   name: string;
   password: string;
   role: 'admin' | 'manager';
-}
-
-export interface UpdateUserInstanceRequest {
-  name?: string;
-  email?: string;
-  role?: 'admin' | 'manager';
 }
 
 export interface UserInstanceListParams {

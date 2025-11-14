@@ -7,6 +7,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { userInstanceService } from '@/api/user-instance.service';
 import { toast } from 'sonner';
 import type {
+  LMSUser,
+  AssignUserInstanceRequest,
   CreateUserInstanceRequest,
   UpdateUserInstanceRequest,
   UserInstanceListParams,
@@ -70,6 +72,9 @@ export function useCreateUserInstance() {
     onSuccess: async () => {
       // Refetch user instances list
       await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('User instance created successfully');
     },
     onError: (error: Error) => {
@@ -92,6 +97,9 @@ export function useUpdateUserInstance() {
     onSuccess: async () => {
       // Refetch user instances list
       await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('User instance updated successfully');
     },
     onError: (error: Error) => {
@@ -113,6 +121,9 @@ export function useDeleteUserInstance() {
     onSuccess: async () => {
       // Refetch user instances list
       await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('User instance deleted successfully');
     },
     onError: (error: Error) => {
@@ -135,10 +146,122 @@ export function useToggleUserInstanceStatus() {
     onSuccess: async () => {
       // Refetch user instances list
       await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
       toast.success('User status updated successfully');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to update user status');
+    },
+  });
+}
+
+// ===== NEW HOOKS FOR SSH INJECTION PATTERN =====
+
+/**
+ * Fetch available users from LMS instance via SSH
+ */
+export function useFetchInstanceUsers(instanceId: string) {
+  return useQuery<LMSUser[]>({
+    queryKey: ['instance-users', instanceId],
+    queryFn: async () => {
+      const response = await userInstanceService.fetchInstanceUsers(instanceId);
+      return response;
+    },
+    enabled: !!instanceId,
+    staleTime: 60000, // 1 minute
+  });
+}
+
+/**
+ * Get admins for specific instance
+ */
+export function useInstanceAdmins(instanceId: string) {
+  return useQuery<UserInstance[]>({
+    queryKey: ['instance-admins', instanceId],
+    queryFn: async () => {
+      const response = await userInstanceService.getInstanceAdmins(instanceId);
+      return response;
+    },
+    enabled: !!instanceId,
+    staleTime: 30000, // 30 seconds
+  });
+}
+
+/**
+ * Assign admin to instance
+ */
+export function useAssignAdmin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ 
+      instanceId, 
+      data 
+    }: { 
+      instanceId: string; 
+      data: AssignUserInstanceRequest 
+    }) => {
+      const response = await userInstanceService.assignAdmin(instanceId, data);
+      return response;
+    },
+    onSuccess: async (_, variables) => {
+      // Invalidate all related queries
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-admins', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-users', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['user-instances'] 
+      });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+      toast.success('Admin assigned successfully');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to assign admin');
+    },
+  });
+}
+
+/**
+ * Remove admin from instance
+ */
+export function useRemoveAdmin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ 
+      instanceId, 
+      lmsUserId 
+    }: { 
+      instanceId: string; 
+      lmsUserId: number 
+    }) => {
+      await userInstanceService.removeAdmin(instanceId, lmsUserId);
+    },
+    onSuccess: async (_, variables) => {
+      // Invalidate all related queries
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-admins', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-users', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['user-instances'] 
+      });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+      toast.success('Admin removed successfully');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to remove admin');
     },
   });
 }

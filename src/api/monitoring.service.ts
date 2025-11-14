@@ -19,23 +19,23 @@ class MonitoringService {
    * Get monitoring statistics
    */
   async getStats(): Promise<MonitoringStats> {
-    const response = await apiClient.get(`${this.basePath}/stats`);
+    const response: any = await apiClient.get(`${this.basePath}/stats`);
     return response.data;
   }
 
   /**
    * Get all instance monitoring data with pagination
    */
-  async getAll(params?: MonitoringListParams) {
-    const response = await apiClient.get(this.basePath, { params });
-    return response as unknown as PaginatedApiResponse<InstanceMonitoring>;
+  async getAll(params?: MonitoringListParams): Promise<PaginatedApiResponse<InstanceMonitoring>> {
+    const response: any = await apiClient.get(this.basePath, { params });
+    return response.data;
   }
 
   /**
    * Get monitoring detail for specific instance
    */
   async getByInstanceId(instanceId: string): Promise<InstanceMonitoringDetail> {
-    const response = await apiClient.get(`${this.basePath}/instance/${instanceId}`);
+    const response: any = await apiClient.get(`${this.basePath}/instance/${instanceId}`);
     return response.data;
   }
 
@@ -43,7 +43,7 @@ class MonitoringService {
    * Force refresh monitoring data for specific instance
    */
   async refreshInstance(instanceId: string): Promise<InstanceMonitoring> {
-    const response = await apiClient.post(`${this.basePath}/instance/${instanceId}/refresh`);
+    const response: any = await apiClient.post(`${this.basePath}/instance/${instanceId}/refresh`);
     return response.data;
   }
 
