@@ -13,8 +13,8 @@ RUN npm install --legacy-peer-deps
 # Copy source code
 COPY . .
 
-# Build application with TypeScript check
-RUN npx vite build
+# Build application
+RUN npm run build
 
 # Production stage with Nginx
 FROM nginx:alpine
