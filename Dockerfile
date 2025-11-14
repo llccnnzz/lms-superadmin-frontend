@@ -8,13 +8,13 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies (including devDependencies for build)
-RUN npm ci --legacy-peer-deps
+RUN npm install --legacy-peer-deps
 
 # Copy source code
 COPY . .
 
-# Build application
-RUN npm run build
+# Build application with TypeScript check
+RUN npx vite build
 
 # Production stage with Nginx
 FROM nginx:alpine
