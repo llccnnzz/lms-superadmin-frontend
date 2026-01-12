@@ -6,7 +6,7 @@
 import { apiClient } from './client';
 import { ENDPOINTS } from '@/config/api.config';
 import type { DashboardStats } from '@/types/dashboard.types';
-import type { InstanceActivitiesResponse } from '@/types/activity.types';
+import type { RecentActivitiesResponse } from '@/types/activity.types';
 import type { ApiResponse } from '@/types';
 
 export const dashboardService = {
@@ -18,10 +18,10 @@ export const dashboardService = {
   },
 
   /**
-   * Get recent activities from all instances
+   * Get recent activities from audit logs (superadmin actions)
    */
-  getRecentActivities: async (limit: number = 5) => {
-    return apiClient.get<ApiResponse<InstanceActivitiesResponse>>(
+  getRecentActivities: async (limit: number = 10) => {
+    return apiClient.get<ApiResponse<RecentActivitiesResponse>>(
       ENDPOINTS.INSTANCES.ACTIVITIES,
       { params: { limit } }
     );

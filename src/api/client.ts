@@ -41,16 +41,21 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
     // Handle 401 Unauthorized - Token expired
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // IMPORTANT: Skip token refresh for login endpoint
+    const isLoginRequest = originalRequest.url?.includes('/auth/login');
+    
+    if (error.response?.status === 401 && !originalRequest._retry && !isLoginRequest) {
       originalRequest._retry = true;
 
       try {
         const refreshToken = localStorage.getItem('refresh_token');
         
         if (!refreshToken) {
-          // No refresh token, redirect to login
-          localStorage.clear();
-          window.location.href = '/login';
+          // No refresh token, redirect to login only if not already on login page
+          if (!window.location.pathname.includes('/login')) {
+            localStorage.clear();
+            window.location.href = '/login';
+          }
           return Promise.reject(error);
         }
 
@@ -70,9 +75,11 @@ apiClient.interceptors.response.use(
 
         return apiClient(originalRequest);
       } catch (refreshError) {
-        // Refresh failed, clear storage and redirect to login
-        localStorage.clear();
-        window.location.href = '/login';
+        // Refresh failed, clear storage and redirect to login only if not already on login page
+        if (!window.location.pathname.includes('/login')) {
+          localStorage.clear();
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }
@@ -85,6 +92,13 @@ apiClient.interceptors.response.use(
       error: error.response?.data?.error,
       errors: error.response?.data?.errors,
     };
+
+    // Log error for debugging
+    console.error('[API Error]', {
+      status: error.response?.status,
+      message: errorMessage,
+      data: error.response?.data,
+    });
 
     return Promise.reject(errorData);
   }
@@ -117,17 +131,6 @@ export async function put<T>(
   config?: AxiosRequestConfig
 ): Promise<ApiResponse<T>> {
   return apiClient.put(url, data, config);
-}
-
-/**
- * Generic PATCH request
- */
-export async function patch<T>(
-  url: string,
-  data?: unknown,
-  config?: AxiosRequestConfig
-): Promise<ApiResponse<T>> {
-  return apiClient.patch(url, data, config);
 }
 
 /**

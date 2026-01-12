@@ -54,8 +54,11 @@ export function LoginPage() {
       // Redirect to dashboard
       navigate('/dashboard');
     } catch (err) {
+      console.error('[Login Error]', err);
       const apiError = err as ApiError;
-      setError(apiError.message || 'Login failed. Please try again.');
+      const errorMessage = apiError?.message || 'Login failed. Please try again.';
+      setError(errorMessage);
+      console.log('[Error State Set]', errorMessage);
     } finally {
       setIsLoading(false);
     }

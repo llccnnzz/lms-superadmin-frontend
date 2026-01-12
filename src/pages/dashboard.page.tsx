@@ -21,7 +21,7 @@ export function DashboardPage() {
     page: 1,
     page_size: 5,
   });
-  const { data: activitiesData, isLoading: activitiesLoading } = useRecentActivities(5);
+  const { data: activitiesData, isLoading: activitiesLoading } = useRecentActivities(10);
 
   const stats = statsData || {
     total_instances: 0,
@@ -145,28 +145,38 @@ export function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>Latest actions and events</CardDescription>
+              <CardDescription>Latest 10 superadmin actions (scroll to see more)</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {recentActivities.map((activity, index) => (
-                  <div key={activity.id} className="flex gap-3">
-                    <div className="flex flex-col items-center">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
-                        <div className="h-2 w-2 rounded-full bg-blue-600" />
+              {recentActivities.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-4">No recent activities</p>
+              ) : (
+                <div 
+                  className="max-h-[400px] overflow-y-auto pr-2 space-y-4"
+                  style={{
+                    scrollbarWidth: 'thin',
+                    scrollbarColor: '#cbd5e1 #f1f5f9',
+                  }}
+                >
+                  {recentActivities.map((activity, index) => (
+                    <div key={activity.id} className="flex gap-3">
+                      <div className="flex flex-col items-center">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 flex-shrink-0">
+                          <div className="h-2 w-2 rounded-full bg-blue-600" />
+                        </div>
+                        {index !== recentActivities.length - 1 && (
+                          <div className="flex-1 w-0.5 bg-slate-200 min-h-[40px]" />
+                        )}
                       </div>
-                      {index !== recentActivities.length - 1 && (
-                        <div className="h-full w-0.5 bg-slate-200" />
-                      )}
+                      <div className="flex-1 pb-4">
+                        <p className="text-sm font-medium text-slate-900">{activity.description}</p>
+                        <p className="text-sm text-slate-500">by {activity.user_name}</p>
+                        <p className="text-xs text-slate-400">{formatTimeAgo(activity.created_at)}</p>
+                      </div>
                     </div>
-                    <div className="flex-1 pb-4">
-                      <p className="text-sm font-medium text-slate-900">{activity.description}</p>
-                      <p className="text-sm text-slate-500">{activity.instance_name}</p>
-                      <p className="text-xs text-slate-400">{formatTimeAgo(activity.timestamp)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

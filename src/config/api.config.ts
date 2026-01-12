@@ -48,6 +48,16 @@ export const ENDPOINTS = {
   COURSE_ASSIGNMENTS: {
     BY_ID: (id: string) => `/course-assignments/${id}`,
   },
+  // Core Competences (KI)
+  CORE_COMPETENCES: {
+    BASE: '/core-competences',
+    BY_ID: (id: string) => `/core-competences/${id}`,
+  },
+  // Basic Competences (KD)
+  BASIC_COMPETENCES: {
+    BASE: '/basic-competences',
+    BY_ID: (id: string) => `/basic-competences/${id}`,
+  },
   // Quizzes
   QUIZZES: {
     BASE: '/quizzes',

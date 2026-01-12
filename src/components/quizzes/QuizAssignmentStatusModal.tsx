@@ -20,10 +20,18 @@ import type { QuizAssignment } from '@/types';
 interface Props {
   assignmentId: string;
   onClose: () => void;
+  onStatusChange?: (status: string) => void;
 }
 
-export function QuizAssignmentStatusModal({ assignmentId, onClose }: Props) {
+export function QuizAssignmentStatusModal({ assignmentId, onClose, onStatusChange }: Props) {
   const { data: assignment, isLoading } = useQuizAssignmentStatus(assignmentId);
+
+  // Notify parent when status changes to completed
+  useEffect(() => {
+    if (assignment?.status === 'completed' && onStatusChange) {
+      onStatusChange(assignment.status);
+    }
+  }, [assignment?.status, onStatusChange]);
 
   // Auto-close when completed (after 3 seconds)
   useEffect(() => {

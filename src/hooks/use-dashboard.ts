@@ -6,7 +6,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { dashboardService } from '@/api/dashboard.service';
 import type { DashboardStats } from '@/types/dashboard.types';
-import type { InstanceActivitiesResponse } from '@/types/activity.types';
+import type { RecentActivitiesResponse } from '@/types/activity.types';
 
 /**
  * Get dashboard statistics
@@ -24,14 +24,14 @@ export function useDashboardStats() {
 }
 
 /**
- * Get recent activities from all instances
+ * Get recent activities from audit logs (superadmin actions)
  */
-export function useRecentActivities(limit: number = 5) {
-  return useQuery<InstanceActivitiesResponse>({
+export function useRecentActivities(limit: number = 10) {
+  return useQuery<RecentActivitiesResponse>({
     queryKey: ['recent-activities', limit],
     queryFn: async () => {
       const response = await dashboardService.getRecentActivities(limit);
-      return response.data as unknown as InstanceActivitiesResponse;
+      return response.data as unknown as RecentActivitiesResponse;
     },
     staleTime: 30000, // 30 seconds
     refetchInterval: 60000, // Auto-refresh every 1 minute

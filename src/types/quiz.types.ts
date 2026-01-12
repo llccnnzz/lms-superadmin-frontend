@@ -45,11 +45,11 @@ export interface QuizDetail extends Quiz {
 export interface QuizQuestion {
   id: string;
   question_text?: string;
-  question_type: 'multiple_choice' | 'multiple_select' | 'essay' | 'true_false';
+  question_type: 'multiple_choice' | 'multiple_select' | 'essay';
   points: number;
   order_index: number;
   is_active: boolean;
-  options: QuizQuestionOption[];  // Empty array for essay/true_false
+  options: QuizQuestionOption[];  // Empty array for essay
 }
 
 /**
@@ -82,7 +82,7 @@ export interface CreateQuizRequest {
  */
 export interface CreateQuizQuestionRequest {
   question_text?: string;
-  question_type: 'multiple_choice' | 'multiple_select' | 'essay' | 'true_false';
+  question_type: 'multiple_choice' | 'multiple_select' | 'essay';
   points: number;
   order_index: number;
   options?: CreateQuizQuestionOptionRequest[];  // Required for MC/MS
@@ -117,7 +117,7 @@ export interface UpdateQuizRequest {
  */
 export interface AddQuestionRequest {
   question_text?: string;
-  question_type: 'multiple_choice' | 'multiple_select' | 'essay' | 'true_false';
+  question_type: 'multiple_choice' | 'multiple_select' | 'essay';
   points: number;
   order_index: number;
   options?: CreateQuizQuestionOptionRequest[];
@@ -128,9 +128,11 @@ export interface AddQuestionRequest {
  */
 export interface UpdateQuestionRequest {
   question_text?: string;
+  question_type?: 'multiple_choice' | 'multiple_select' | 'essay';
   points?: number;
   order_index?: number;
   is_active?: boolean;
+  options?: CreateQuizQuestionOptionRequest[];
 }
 
 // ============= ASSIGNMENT TYPES =============

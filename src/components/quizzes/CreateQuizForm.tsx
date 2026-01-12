@@ -31,14 +31,14 @@ const quizSchema = z.object({
   questions: z
     .array(
       z.object({
-        question_text: z.string().min(1, 'Question text required'),
-        question_type: z.enum(['multiple_choice', 'multiple_select', 'essay', 'true_false']),
+        question_text: z.string().min(3, 'Question text must be at least 3 characters'),
+        question_type: z.enum(['multiple_choice', 'multiple_select', 'essay']),
         points: z.number().min(0.01, 'Points must be greater than 0'),
         order_index: z.number(),
         options: z
           .array(
             z.object({
-              option_text: z.string().min(1, 'Option text required'),
+              option_text: z.string().min(1, 'Option text cannot be empty'),
               is_correct: z.boolean(),
               order_index: z.number(),
             })
@@ -51,23 +51,35 @@ const quizSchema = z.object({
       (questions) => {
         // Validate each question's options
         for (const q of questions) {
+          // Check question text is not just whitespace
+          if (!q.question_text || q.question_text.trim().length < 3) {
+            return false;
+          }
+          
           if (q.question_type === 'multiple_choice' || q.question_type === 'multiple_select') {
             if (!q.options || q.options.length < 2) {
               return false; // MC/MS need at least 2 options
             }
-            const correctCount = q.options.filter((opt) => opt.is_correct).length;
+            
+            // Validate option texts are not empty
+            const validOptions = q.options.filter(opt => opt.option_text && opt.option_text.trim().length > 0);
+            if (validOptions.length < 2) {
+              return false; // Need at least 2 valid options
+            }
+            
+            const correctCount = q.options.filter((opt) => opt.is_correct && opt.option_text && opt.option_text.trim().length > 0).length;
             if (q.question_type === 'multiple_choice' && correctCount !== 1) {
-              return false; // MC needs exactly 1 correct
+              return false; // MC needs exactly 1 correct option with text
             }
             if (q.question_type === 'multiple_select' && correctCount < 1) {
-              return false; // MS needs at least 1 correct
+              return false; // MS needs at least 1 correct option with text
             }
           }
         }
         return true;
       },
       {
-        message: 'Invalid question configuration',
+        message: 'All questions must have text (min 3 chars) and MC/MS questions must have at least 2 valid options with at least 1 correct answer',
         path: ['questions'],
       }
     ),
@@ -103,7 +115,7 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
           question_text: '',
           question_type: 'multiple_choice',
           points: 10,
-          order_index: 0,
+          order_index: 1,
           options: [
             { option_text: '', is_correct: false, order_index: 0 },
             { option_text: '', is_correct: false, order_index: 1 },
@@ -125,7 +137,7 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
       question_text: '',
       question_type: 'multiple_choice',
       points: 10,
-      order_index: questions.length,
+      order_index: questions.length + 1,
       options: [
         { option_text: '', is_correct: false, order_index: 0 },
         { option_text: '', is_correct: false, order_index: 1 },
@@ -166,11 +178,35 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
           { option_text: '', is_correct: false, order_index: 1 },
         ]);
       }
+    } else if (newType === 'essay') {
+      // Remove options for essay questions
+      setValue(`questions.${questionIndex}.options`, []);
     }
   };
 
   const calculateTotalPoints = () => {
     return watchQuestions.reduce((sum, q) => sum + (q.points || 0), 0);
+  };
+
+  const handleFormSubmit = (data: QuizFormData) => {
+    // Trim whitespace from all text fields before submitting
+    const cleanedData = {
+      ...data,
+      title: data.title.trim(),
+      description: data.description?.trim(),
+      questions: data.questions.map(q => ({
+        ...q,
+        question_text: q.question_text?.trim(),
+        // Only include options for MC/MS questions
+        options: (q.question_type === 'multiple_choice' || q.question_type === 'multiple_select')
+          ? q.options?.map(opt => ({
+              ...opt,
+              option_text: opt.option_text?.trim(),
+            }))
+          : undefined,
+      })),
+    };
+    onSubmit(cleanedData);
   };
 
   return (
@@ -183,7 +219,7 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col flex-1 overflow-hidden">
           <div className="flex-1 overflow-y-auto space-y-6 px-1">
             {/* Basic Info */}
             <div className="space-y-4 rounded-lg border p-4">
@@ -330,7 +366,6 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
                           <option value="multiple_choice">Multiple Choice</option>
                           <option value="multiple_select">Multiple Select</option>
                           <option value="essay">Essay</option>
-                          <option value="true_false">True/False</option>
                         </select>
                       </div>
 
@@ -362,11 +397,27 @@ export function CreateQuizForm({ isOpen, onClose, onSubmit, isSubmitting }: Prop
 
                         {watchQuestions[qIndex]?.options?.map((_, oIndex) => (
                           <div key={oIndex} className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              {...register(`questions.${qIndex}.options.${oIndex}.is_correct`)}
-                              className="h-4 w-4 rounded border-slate-300"
-                            />
+                            {questionType === 'multiple_choice' ? (
+                              <input
+                                type="radio"
+                                name={`question-${qIndex}-correct`}
+                                checked={watchQuestions[qIndex]?.options?.[oIndex]?.is_correct || false}
+                                onChange={() => {
+                                  // For radio: uncheck all options, then check this one
+                                  const options = watchQuestions[qIndex]?.options || [];
+                                  options.forEach((_, i) => {
+                                    setValue(`questions.${qIndex}.options.${i}.is_correct`, i === oIndex);
+                                  });
+                                }}
+                                className="h-4 w-4 border-slate-300"
+                              />
+                            ) : (
+                              <input
+                                type="checkbox"
+                                {...register(`questions.${qIndex}.options.${oIndex}.is_correct`)}
+                                className="h-4 w-4 rounded border-slate-300"
+                              />
+                            )}
                             <Input
                               placeholder={`Option ${oIndex + 1}`}
                               {...register(`questions.${qIndex}.options.${oIndex}.option_text`)}

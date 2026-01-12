@@ -8,22 +8,15 @@ import type {
   UserInstance,
   LMSUser,
   AssignUserInstanceRequest,
-  CreateUserInstanceRequest,
   UpdateUserInstanceRequest,
   UserInstanceListParams,
+  CreateRemoteAdminRequest,
+  CreateRemoteAdminResponse,
 } from '@/types/user-instance.types';
 import type { PaginatedApiResponse } from '@/types';
 
 class UserInstanceService {
   private readonly basePath = '/user-instances';
-
-  /**
-   * Create a new user instance
-   */
-  async create(data: CreateUserInstanceRequest) {
-    const response = await apiClient.post(this.basePath, data);
-    return response.data as unknown as UserInstance;
-  }
 
   /**
    * Get all user instances with pagination and search
@@ -42,14 +35,6 @@ class UserInstanceService {
   }
 
   /**
-   * Get user instance by instance ID
-   */
-  async getByInstanceId(instanceId: string) {
-    const response = await apiClient.get(`${this.basePath}/instance/${instanceId}`);
-    return response.data as unknown as UserInstance;
-  }
-
-  /**
    * Update user instance
    */
   async update(id: string, data: UpdateUserInstanceRequest) {
@@ -57,24 +42,7 @@ class UserInstanceService {
     return response.data as unknown as UserInstance;
   }
 
-  /**
-   * Delete user instance
-   */
-  async delete(id: string) {
-    await apiClient.delete(`${this.basePath}/${id}`);
-  }
-
-  /**
-   * Toggle user instance active status
-   */
-  async toggleStatus(id: string, isActive: boolean) {
-    // Backend might need a specific endpoint for this
-    // For now, we'll use update
-    const response = await apiClient.patch(`${this.basePath}/${id}/status`, { is_active: isActive });
-    return response.data as unknown as UserInstance;
-  }
-
-  // ===== NEW METHODS FOR SSH INJECTION PATTERN =====
+  // ===== METHODS FOR SSH INJECTION PATTERN =====
 
   /**
    * Fetch available users from LMS instance via SSH
@@ -109,6 +77,15 @@ class UserInstanceService {
    */
   async removeAdmin(instanceId: string, lmsUserId: number) {
     await apiClient.delete(`/instances/${instanceId}/admins/${lmsUserId}`);
+  }
+
+  /**
+   * Create new admin in remote LMS instance via Artisan command
+   * POST /api/v1/instances/:instanceId/admins/create
+   */
+  async createRemoteAdmin(instanceId: string, data: CreateRemoteAdminRequest) {
+    const response = await apiClient.post(`/instances/${instanceId}/admins/create`, data);
+    return response.data as unknown as CreateRemoteAdminResponse;
   }
 }
 

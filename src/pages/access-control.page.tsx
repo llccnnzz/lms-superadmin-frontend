@@ -3,8 +3,8 @@
  * Manage user instances (school admins) per instance
  * 
  * Features:
- * - Global search (by instance name/address)
- * - Local search per instance (by user name/email)
+ * - Real-time global search (by instance name/address) - client-side filtering
+ * - Real-time local search per instance (by user name/email) - client-side filtering
  * - Instance pagination (5 per page)
  * - User pagination (10 per page per instance)
  * - Full CRUD operations (Create, Edit, Delete)
@@ -31,12 +31,12 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useInstances } from '@/hooks/use-instances';
 import { 
   useUserInstances, 
-  useUpdateUserInstance, 
-  useDeleteUserInstance,
+  useUpdateUserInstance,
   useRemoveAdmin
 } from '@/hooks/use-user-instances';
 import { SelectUserModal } from '@/components/access-control';
@@ -65,6 +65,7 @@ export function AccessControlPage() {
   // Form states (for edit only)
   const [formData, setFormData] = useState({
     name: '',
+    email: '',
     is_active: true,
   });
   
@@ -73,21 +74,19 @@ export function AccessControlPage() {
   const USERS_PER_PAGE = 10;
   
   // ===== DATA FETCHING =====
+  // Fetch ALL instances for client-side filtering (like admin search)
   const { data: instancesData, isLoading: instancesLoading } = useInstances({ 
     page: 1, 
-    page_size: 100 
+    page_size: 1000, // Fetch all instances for client-side filtering
   });
   const { data: usersData, isLoading: usersLoading } = useUserInstances({ 
     page: 1, 
-    page_size: 1000 
+    page_size: 10 
   });
   
   // Mutations
   const updateMutation = useUpdateUserInstance();
-  const deleteMutation = useDeleteUserInstance();
   const removeMutation = useRemoveAdmin();
-  
-  const isLoading = instancesLoading || usersLoading;
   
   // ===== COMPUTED DATA =====
   // Group users by instance
@@ -103,23 +102,25 @@ export function AccessControlPage() {
     return grouped;
   }, [usersData?.data]);
   
-  // Global filter: by instance name/address
-  const filteredInstances = useMemo(() => {
-    const instances = instancesData?.data || [];
-    if (!globalSearch) return instances;
-    const query = globalSearch.toLowerCase();
-    return instances.filter(inst => 
-      inst.name.toLowerCase().includes(query) ||
-      inst.address?.toLowerCase().includes(query)
-    );
-  }, [instancesData?.data, globalSearch]);
+  // Client-side filtering and pagination (like admin search)
+  const allInstances = instancesData?.data || [];
   
-  // Instance pagination
+  // Filter instances based on search (real-time)
+  const filteredInstances = useMemo(() => {
+    if (!globalSearch) return allInstances;
+    
+    const query = globalSearch.toLowerCase();
+    return allInstances.filter(instance =>
+      instance.name.toLowerCase().includes(query) ||
+      instance.address.toLowerCase().includes(query)
+    );
+  }, [allInstances, globalSearch]);
+  
+  // Paginate filtered results
   const totalInstancePages = Math.ceil(filteredInstances.length / INSTANCES_PER_PAGE);
-  const paginatedInstances = useMemo(() => {
-    const start = (currentInstancePage - 1) * INSTANCES_PER_PAGE;
-    return filteredInstances.slice(start, start + INSTANCES_PER_PAGE);
-  }, [filteredInstances, currentInstancePage]);
+  const totalInstancesCount = filteredInstances.length;
+  const startIndex = (currentInstancePage - 1) * INSTANCES_PER_PAGE;
+  const instances = filteredInstances.slice(startIndex, startIndex + INSTANCES_PER_PAGE);
   
   // Get users for a specific instance with local search
   const getInstanceUsers = (instanceId: string) => {
@@ -131,6 +132,7 @@ export function AccessControlPage() {
     const query = localSearch.toLowerCase();
     return users.filter(user =>
       user.name.toLowerCase().includes(query) ||
+      user.username.toLowerCase().includes(query) ||
       user.email.toLowerCase().includes(query)
     );
   };
@@ -150,10 +152,10 @@ export function AccessControlPage() {
   };
   
   // ===== EVENT HANDLERS =====
-  // Global search handler
+  // Global search handler - real-time client-side filtering (like admin search)
   const handleGlobalSearchChange = (value: string) => {
     setGlobalSearch(value);
-    setCurrentInstancePage(1); // Reset to first page
+    setCurrentInstancePage(1); // Reset to page 1 when searching
   };
   
   // Local search handler
@@ -193,6 +195,7 @@ export function AccessControlPage() {
     setSelectedUser(user);
     setFormData({
       name: user.name,
+      email: user.email,
       is_active: user.is_active,
     });
     setIsEditDialogOpen(true);
@@ -212,6 +215,7 @@ export function AccessControlPage() {
     try {
       const data: UpdateUserInstanceRequest = {
         name: formData.name,
+        email: formData.email,
         is_active: formData.is_active,
       };
       await updateMutation.mutateAsync({ id: selectedUser.id, data });
@@ -238,20 +242,9 @@ export function AccessControlPage() {
       // Error handled by mutation
     }
   };
-
-  // Format date helper
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
   
   // ===== RENDER LOADING STATE =====
-  if (isLoading) {
+  if (instancesLoading || usersLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center space-y-3">
@@ -288,7 +281,7 @@ export function AccessControlPage() {
       
       {/* Instance Cards */}
       <div className="space-y-6">
-        {paginatedInstances.length === 0 ? (
+        {instances.length === 0 ? (
           <Card>
             <CardContent className="flex items-center justify-center py-12">
               <div className="flex flex-col items-center space-y-3">
@@ -305,7 +298,7 @@ export function AccessControlPage() {
             </CardContent>
           </Card>
         ) : (
-          paginatedInstances.map((instance) => {
+          instances.map((instance) => {
             const users = getInstanceUsers(instance.id);
             const paginatedUsers = getPaginatedUsers(instance.id);
             const currentUserPage = userPages[instance.id] || 1;
@@ -371,6 +364,7 @@ export function AccessControlPage() {
                         <TableHeader>
                           <TableRow>
                             <TableHead>Name</TableHead>
+                            <TableHead>Username</TableHead>
                             <TableHead>Email</TableHead>
                             <TableHead>Role</TableHead>
                             <TableHead>Status</TableHead>
@@ -382,6 +376,9 @@ export function AccessControlPage() {
                             <TableRow key={user.id}>
                               <TableCell>
                                 <p className="font-medium text-slate-900">{user.name}</p>
+                              </TableCell>
+                              <TableCell>
+                                <p className="text-sm text-slate-600 font-mono">{user.username}</p>
                               </TableCell>
                               <TableCell>
                                 <p className="text-sm text-slate-500">{user.email}</p>
@@ -420,34 +417,62 @@ export function AccessControlPage() {
                       </Table>
                       
                       {/* User Pagination */}
-                      {totalUserPages > 1 && (
-                        <div className="flex items-center justify-between mt-4 pt-4 border-t">
-                          <div className="text-sm text-slate-500">
-                            Showing {(currentUserPage - 1) * USERS_PER_PAGE + 1}-
-                            {Math.min(currentUserPage * USERS_PER_PAGE, users.length)} of {users.length}
+                      <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                        <p className="text-sm text-slate-500">
+                          Showing {users.length > 0 ? (currentUserPage - 1) * USERS_PER_PAGE + 1 : 0}-
+                          {Math.min(currentUserPage * USERS_PER_PAGE, users.length)} of {users.length}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleUserPageChange(instance.id, currentUserPage - 1)}
+                            disabled={currentUserPage === 1 || users.length === 0}
+                          >
+                            <ChevronLeft className="h-4 w-4 mr-1" />
+                            Previous
+                          </Button>
+                          
+                          {/* Page numbers */}
+                          <div className="flex gap-1">
+                            {Array.from({ length: Math.min(5, totalUserPages) }, (_, i) => {
+                              let pageNum;
+                              if (totalUserPages <= 5) {
+                                pageNum = i + 1;
+                              } else if (currentUserPage <= 3) {
+                                pageNum = i + 1;
+                              } else if (currentUserPage >= totalUserPages - 2) {
+                                pageNum = totalUserPages - 4 + i;
+                              } else {
+                                pageNum = currentUserPage - 2 + i;
+                              }
+                              
+                              return (
+                                <Button
+                                  key={pageNum}
+                                  variant={currentUserPage === pageNum ? 'default' : 'outline'}
+                                  size="sm"
+                                  onClick={() => handleUserPageChange(instance.id, pageNum)}
+                                  disabled={users.length === 0}
+                                  className="w-9"
+                                >
+                                  {pageNum}
+                                </Button>
+                              );
+                            })}
                           </div>
-                          <div className="flex gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleUserPageChange(instance.id, currentUserPage - 1)}
-                              disabled={currentUserPage === 1}
-                            >
-                              <ChevronLeft className="h-4 w-4 mr-1" />
-                              Previous
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleUserPageChange(instance.id, currentUserPage + 1)}
-                              disabled={currentUserPage === totalUserPages}
-                            >
-                              Next
-                              <ChevronRight className="h-4 w-4 ml-1" />
-                            </Button>
-                          </div>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleUserPageChange(instance.id, currentUserPage + 1)}
+                            disabled={currentUserPage === totalUserPages || users.length === 0}
+                          >
+                            Next
+                            <ChevronRight className="h-4 w-4 ml-1" />
+                          </Button>
                         </div>
-                      )}
+                      </div>
                     </>
                   )}
                 </CardContent>
@@ -457,60 +482,63 @@ export function AccessControlPage() {
         )}
         
         {/* Instance Pagination */}
-        {totalInstancePages > 1 && (
-          <Card>
-            <CardContent className="flex items-center justify-between py-4">
-              <div className="text-sm text-slate-500">
-                Showing page {currentInstancePage} of {totalInstancePages} ({filteredInstances.length} total instances)
+        <Card>
+          <CardContent className="flex items-center justify-between py-4">
+            <p className="text-sm text-slate-500">
+              Showing {instances.length > 0 ? (currentInstancePage - 1) * INSTANCES_PER_PAGE + 1 : 0}-
+              {Math.min(currentInstancePage * INSTANCES_PER_PAGE, totalInstancesCount)} of {totalInstancesCount}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentInstancePage(prev => Math.max(1, prev - 1))}
+                disabled={currentInstancePage === 1}
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                Previous
+              </Button>
+              
+              {/* Page numbers */}
+              <div className="flex gap-1">
+                {Array.from({ length: Math.min(5, totalInstancePages) }, (_, i) => {
+                  let pageNum;
+                  if (totalInstancePages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentInstancePage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentInstancePage >= totalInstancePages - 2) {
+                    pageNum = totalInstancePages - 4 + i;
+                  } else {
+                    pageNum = currentInstancePage - 2 + i;
+                  }
+                  
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentInstancePage === pageNum ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setCurrentInstancePage(pageNum)}
+                      className="w-9"
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
               </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentInstancePage(prev => Math.max(1, prev - 1))}
-                  disabled={currentInstancePage === 1}
-                >
-                  <ChevronLeft className="h-4 w-4 mr-1" />
-                  Previous
-                </Button>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: Math.min(5, totalInstancePages) }, (_, i) => {
-                    let pageNum;
-                    if (totalInstancePages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentInstancePage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentInstancePage >= totalInstancePages - 2) {
-                      pageNum = totalInstancePages - 4 + i;
-                    } else {
-                      pageNum = currentInstancePage - 2 + i;
-                    }
-                    return (
-                      <Button
-                        key={pageNum}
-                        variant={currentInstancePage === pageNum ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setCurrentInstancePage(pageNum)}
-                        className="w-10"
-                      >
-                        {pageNum}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentInstancePage(prev => Math.min(totalInstancePages, prev + 1))}
-                  disabled={currentInstancePage === totalInstancePages}
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentInstancePage(prev => Math.min(totalInstancePages, prev + 1))}
+                disabled={currentInstancePage === totalInstancePages}
+              >
+                Next
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
       
       {/* Select User Modal */}
@@ -542,6 +570,17 @@ export function AccessControlPage() {
               />
             </div>
             
+            <div className="space-y-2">
+              <Label htmlFor="edit-email">Email Address *</Label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="john.doe@example.com"
+              />
+            </div>
+            
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <Label htmlFor="edit-active">Active Status</Label>
@@ -549,14 +588,11 @@ export function AccessControlPage() {
                   Enable or disable admin access
                 </p>
               </div>
-              <Button
-                type="button"
-                variant={formData.is_active ? "default" : "outline"}
-                size="sm"
-                onClick={() => setFormData(prev => ({ ...prev, is_active: !prev.is_active }))}
-              >
-                {formData.is_active ? "Active" : "Inactive"}
-              </Button>
+              <Switch
+                id="edit-active"
+                checked={formData.is_active}
+                onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_active: checked }))}
+              />
             </div>
           </div>
           
@@ -566,7 +602,7 @@ export function AccessControlPage() {
             </Button>
             <Button 
               onClick={handleUpdate}
-              disabled={!formData.name || updateMutation.isPending}
+              disabled={!formData.name || !formData.email || updateMutation.isPending}
             >
               {updateMutation.isPending ? (
                 <>
@@ -584,14 +620,14 @@ export function AccessControlPage() {
         </DialogContent>
       </Dialog>
       
-      {/* Delete User Dialog */}
+      {/* Remove Admin Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
+            <DialogTitle>Remove Administrator</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete <strong>{selectedUser?.name}</strong>? 
-              This action cannot be undone.
+              Are you sure you want to remove <strong>{selectedUser?.name}</strong> as administrator? 
+              This will revoke their admin role in the LMS instance.
             </DialogDescription>
           </DialogHeader>
           
@@ -602,17 +638,17 @@ export function AccessControlPage() {
             <Button 
               variant="destructive"
               onClick={handleDelete}
-              disabled={deleteMutation.isPending}
+              disabled={removeMutation.isPending}
             >
-              {deleteMutation.isPending ? (
+              {removeMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Deleting...
+                  Removing Admin...
                 </>
               ) : (
                 <>
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Delete User
+                  Remove Admin
                 </>
               )}
             </Button>

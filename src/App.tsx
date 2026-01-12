@@ -11,6 +11,7 @@ import { ActivateInvitePage } from './pages/activate-invite.page';
 import { DashboardPage } from './pages/dashboard.page';
 import { InstancesPage } from './pages/instances.page';
 import { BankCoursePage } from './pages/bank-course.page';
+import { ManageTeachingMaterialsPage } from './pages/courses/manage-teaching-materials.page';
 import { MonitorPage } from './pages/monitor.page';
 import { AccessControlPage } from './pages/access-control.page';
 import { InvitesPage } from './pages/invites.page';
@@ -35,6 +36,7 @@ function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/instances" element={<InstancesPage />} />
             <Route path="/bank-course" element={<BankCoursePage />} />
+            <Route path="/courses/:id/teaching-materials" element={<ManageTeachingMaterialsPage />} />
             <Route path="/monitor" element={<MonitorPage />} />
             <Route path="/access-control" element={<AccessControlPage />} />
             <Route path="/invites" element={<InvitesPage />} />

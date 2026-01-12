@@ -1,31 +1,44 @@
-# Dependencies
-node_modules
+# =============================================================================
+# LMS SUPERADMIN FRONTEND - .gitignore
+# =============================================================================
+
+# =============================================================================
+# DEPENDENCIES
+# =============================================================================
+node_modules/
 .pnp
 .pnp.js
+.yarn/
 
-# Testing
-coverage
-*.lcov
-.nyc_output
-
-# Production Build
-dist
-dist-ssr
-build
+# =============================================================================
+# BUILD OUTPUT
+# =============================================================================
+dist/
+dist-ssr/
+build/
 *.local
 
-# Environment Variables (PENTING!)
+# =============================================================================
+# ENVIRONMENT VARIABLES
+# =============================================================================
+# Local environment files (contain secrets)
 .env
 .env.local
+.env.development
 .env.development.local
 .env.test.local
 .env.production.local
 .env.*.local
 
-# Note: .env.production is tracked (contains only public API URL)
+# Note: .env.example and .env.production are tracked
+# .env.production contains only public API URL (no secrets)
+!.env.example
+!.env.production
 
-# Logs
-logs
+# =============================================================================
+# LOGS
+# =============================================================================
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -33,11 +46,36 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Editor directories and files
+# =============================================================================
+# TESTING
+# =============================================================================
+coverage/
+*.lcov
+.nyc_output/
+__snapshots__/
+*.snap
+
+# =============================================================================
+# TYPESCRIPT
+# =============================================================================
+*.tsbuildinfo
+.tsbuildinfo
+tsconfig.tsbuildinfo
+
+# =============================================================================
+# VITE
+# =============================================================================
+.vite/
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# =============================================================================
+# EDITOR & IDE
+# =============================================================================
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+!.vscode/settings.json
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
@@ -45,26 +83,37 @@ lerna-debug.log*
 *.sw?
 *.swp
 *.swo
+*~
 
-# OS
-Thumbs.db
+# =============================================================================
+# OS FILES
+# =============================================================================
 .DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-# TypeScript
-*.tsbuildinfo
-.tsbuildinfo
-
-# Vite
-.vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
-
-# Temporary files
+# =============================================================================
+# TEMPORARY FILES
+# =============================================================================
 tmp/
 temp/
+*.tmp
+*.temp
 
-# Misc
-.cache
-.turbo
-.vercel
-.netlify
+# =============================================================================
+# MISC
+# =============================================================================
+.cache/
+.turbo/
+.vercel/
+.netlify/
+.parcel-cache/
+
+# =============================================================================
+# DEBUG
+# =============================================================================
+*.cpuprofile
+*.heapprofile

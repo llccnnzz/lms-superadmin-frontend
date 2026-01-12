@@ -4,7 +4,7 @@
  */
 
 import { useState, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, Server, Loader2, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Server, Loader2, ChevronLeft, ChevronRight, Camera, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,12 +29,19 @@ const instanceSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters'),
   address: z.string().min(5, 'Address must be at least 5 characters'),
   ip_address: z.string().regex(/^(\d{1,3}\.){3}\d{1,3}$/, 'Invalid IP address format'),
+  domain: z
+    .string()
+    .min(3, 'Domain is required')
+    .refine(
+      (value) => value.includes('.'),
+      { message: 'Domain must be a valid FQDN, e.g., lms.school.sch.id' },
+    ),
   ssh_username: z.string().min(2, 'SSH username is required'),
   ssh_private_key: z.string().min(10, 'SSH private key is required'),
   ssh_port: z.string().optional(),
 });
 
-// Edit schema - only name and address can be updated
+// Edit schema - only name and address can be updated (domain is immutable)
 const editInstanceSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters'),
   address: z.string().min(5, 'Address must be at least 5 characters'),
@@ -360,6 +368,7 @@ export function InstancesPage() {
                 <TableRow>
                   <TableHead>Instance</TableHead>
                   <TableHead>IP Address</TableHead>
+                  <TableHead>Domain</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -367,7 +376,7 @@ export function InstancesPage() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center">
+                  <TableCell colSpan={5} className="text-center">
                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-blue-600" />
                   </TableCell>
                 </TableRow>
@@ -405,6 +414,20 @@ export function InstancesPage() {
                     </TableCell>
                     <TableCell>
                       <p className="font-mono text-sm text-slate-900">{instance.ip_address}</p>
+                    </TableCell>
+                    <TableCell>
+                      {instance.domain ? (
+                        <a
+                          href={`https://${instance.domain}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-sm text-blue-600 hover:underline"
+                        >
+                          {instance.domain}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-400">(not set)</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {getStatusBadge(instance.status)}
@@ -576,6 +599,34 @@ export function InstancesPage() {
               />
             </div>
 
+						<div className="space-y-2">
+							<div className="flex items-center gap-2">
+								<Label htmlFor="domain" required>Domain</Label>
+								<TooltipProvider>
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<HelpCircle className="h-4 w-4 text-slate-400 cursor-help" />
+										</TooltipTrigger>
+										<TooltipContent className="max-w-xs">
+											<p className="text-sm">
+												To install the application or instance, the server and domain settings must be prepared first.
+												Make sure your domain DNS is pointing to the server IP address.
+											</p>
+										</TooltipContent>
+									</Tooltip>
+								</TooltipProvider>
+							</div>
+							<Input
+								id="domain"
+								placeholder="e.g. lms.sman1bandung.sch.id"
+								error={errors.domain?.message}
+								{...register('domain')}
+							/>
+							<p className="text-xs text-slate-500">
+								Enter a fully qualified domain name (FQDN) that is already configured and pointing to your server IP.
+							</p>
+						</div>
+
             <div className="space-y-2">
               <Label htmlFor="ssh_username" required>SSH Username</Label>
               <Input
@@ -680,6 +731,12 @@ export function InstancesPage() {
               {errorsEdit.address && (
                 <p className="text-sm text-red-600">{errorsEdit.address.message}</p>
               )}
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-md border border-slate-200">
+              <p className="text-sm text-slate-600">
+                <span className="font-medium">Note:</span> Domain (<span className="font-mono text-sm">{selectedInstance?.domain}</span>) cannot be changed after instance creation for security and SSL certificate reasons.
+              </p>
             </div>
 
             <DialogFooter>

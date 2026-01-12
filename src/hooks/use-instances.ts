@@ -71,14 +71,50 @@ export function useCreateInstance() {
       // Interceptor already unwrapped, response is ApiResponse<Instance>
       return response.data as unknown as Instance;
     },
-    onSuccess: async () => {
-      // Refetch instances list
-      await queryClient.refetchQueries({ queryKey: ['instances'] });
-      await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
-      // Refetch notifications
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
-      toast.success('Instance created successfully. Installation in progress...');
+    onSuccess: (instance) => {
+      // Segera refresh list & stats sekali, supaya data baru langsung muncul
+      // di tabel dengan status awal "installing" (perilaku seperti awal).
+      void queryClient.refetchQueries({ queryKey: ['instances'] });
+      void queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+      void queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      void queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+
+      toast.success('Instance created. Installation has started in the background.');
+
+      // Polling ringan di background untuk instance ini saja, TANPA
+      // mem-block mutateAsync / modal. Ketika status bukan "installing",
+      // kita refresh lagi dan tampilkan toast final.
+      const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      void (async () => {
+        try {
+          const maxAttempts = 60; // sampai ~5 menit dengan interval 5 detik
+          for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+            const res = await instanceService.getInstanceById(instance.id);
+            const latest = res.data as unknown as Instance;
+
+            if (latest.status !== 'installing') {
+              await queryClient.refetchQueries({ queryKey: ['instances'] });
+              await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+              await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+              await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+
+              if (latest.status === 'online') {
+                toast.success('Instance installation completed. The LMS is now online.');
+              } else if (latest.status === 'failed') {
+                toast.error('Instance installation failed. Please check instance logs.');
+              }
+              return;
+            }
+
+            await sleep(5000);
+          }
+
+          toast.error('Instance installation is taking longer than expected. Please check again later.');
+        } catch (error: any) {
+          toast.error(error?.message || 'Failed to check instance installation status.');
+        }
+      })();
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to create instance');

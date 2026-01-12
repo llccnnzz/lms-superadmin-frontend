@@ -1,6 +1,10 @@
 /**
- * Course and Quiz related types
+ * Course Types
+ * Type definitions for courses and related entities
  */
+
+// Import CoreCompetenceOption & BasicCompetence from competence.types
+import type { CoreCompetenceOption, BasicCompetence } from './competence.types';
 
 export interface Course {
   id: string;
@@ -55,7 +59,12 @@ export interface InstanceMetadata {
   teachers: Teacher[];
   subjects: Subject[];
   study_years: StudyYear[];
+  core_competence_options: CoreCompetenceOption[]; // Changed from core_competences
+  basic_competences: BasicCompetence[];
 }
+
+// Re-export for convenience
+export type { CoreCompetenceOption, BasicCompetence };
 
 export interface ClassGroup {
   id: string;
@@ -94,12 +103,19 @@ export interface CourseAssignRequest {
     subject_id: string;
     study_year_id: string;
     semester: 1 | 2;
+    teaching_materials?: TeachingMaterialMapping[];
   };
 }
 
 export interface ClassGroupMapping {
   class_group_id: string;
   teacher_id: string;
+}
+
+export interface TeachingMaterialMapping {
+  template_id: string;
+  core_competence_code: string; // Changed from ID to code
+  basic_competence_id: string;
 }
 
 export interface CourseAssignment {
@@ -114,59 +130,3 @@ export interface CourseAssignment {
   completed_at?: string;
 }
 
-/**
- * @deprecated Use types from quiz.types.ts instead
- * These are legacy quiz types (OLD JSONB format)
- * Kept for backward compatibility only
- */
-export interface QuizLegacy {
-  id: string;
-  title: string;
-  subject: string;
-  questions: QuizQuestionLegacy[];
-  author_id: string;
-  author_name: string;
-  stats_instance_count: number;
-  created_at: string;
-  updated_at: string;
-}
-
-/**
- * @deprecated Use QuizQuestion from quiz.types.ts instead
- */
-export interface QuizQuestionLegacy {
-  question: string;
-  type?: 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
-  options?: string[];
-  correct_answer?: string;
-  answer?: string;
-  points?: number;
-  explanation?: string;
-  // Allow any additional fields for flexibility
-  [key: string]: any;
-}
-
-/**
- * @deprecated Use CreateQuizRequest from quiz.types.ts instead
- */
-export interface CreateQuizRequestLegacy {
-  title: string;
-  subject: string;
-  questions: QuizQuestionLegacy[];
-}
-
-/**
- * @deprecated Use UpdateQuizRequest from quiz.types.ts instead
- */
-export interface UpdateQuizRequestLegacy {
-  title?: string;
-  subject?: string;
-  questions?: QuizQuestionLegacy[];
-}
-
-/**
- * @deprecated Use QuizAssignRequest from quiz.types.ts instead
- */
-export interface AssignToInstanceRequest {
-  instance_id: string;
-}

@@ -9,6 +9,7 @@ export interface Instance {
   name: string;
   address: string;
   ip_address: string;
+  domain: string;
   ssh_username: string;
   ssh_port?: number;
   status: InstanceStatus;
@@ -24,6 +25,7 @@ export interface CreateInstanceRequest {
   name: string;
   address: string;
   ip_address: string;
+  domain: string; // Required: user must provide custom domain
   ssh_username: string;
   ssh_private_key: string;
   ssh_port?: string;
@@ -34,6 +36,7 @@ export interface UpdateInstanceRequest {
   name?: string;
   address?: string;
   ip_address?: string;
+  domain?: string;
   ssh_username?: string;
   ssh_private_key?: string;
   ssh_port?: string;

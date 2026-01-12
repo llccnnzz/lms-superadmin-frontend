@@ -4,8 +4,10 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, BookOpen, FileQuestion, Loader2, Calendar, User, ChevronLeft, ChevronRight, List} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, Edit, Trash2, BookOpen, FileQuestion, Loader2, Calendar, User, ChevronLeft, ChevronRight, List, FileText, GraduationCap} from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { AssignCourseButton } from '@/components/courses';
 import { AssignQuizButton, CreateQuizForm, EditQuizForm, ManageQuestionsDialog } from '@/components/quizzes';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -32,6 +35,15 @@ import {
   useUpdateQuiz,
   useDeleteQuiz,
 } from '@/hooks/use-quiz';
+import {
+  useCoreCompetenceOptions, // Changed from useCoreCompetences
+  useBasicCompetences,
+  // KI CRUD hooks removed - KI is now fixed
+  useCreateBasicCompetence,
+  useUpdateBasicCompetence,
+  useDeleteBasicCompetence,
+} from '@/hooks/use-competence';
+import type { CoreCompetenceOption, BasicCompetence } from '@/types/competence.types';
 
 // Validation schemas
 const courseSchema = z.object({
@@ -64,6 +76,7 @@ type CourseFormData = z.infer<typeof courseSchema>;
 
 export function BankCoursePage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   
   // Tab state
   const [activeTab, setActiveTab] = useState('courses');
@@ -90,6 +103,43 @@ export function BankCoursePage() {
   const [isManageQuestionsOpen, setIsManageQuestionsOpen] = useState(false);
   const [isDeleteQuizOpen, setIsDeleteQuizOpen] = useState(false);
   const [quizToDelete, setQuizToDelete] = useState<string | null>(null);
+
+  // Competence states (KI is fixed, only KD management needed)
+  const [kdSearchQuery, setKdSearchQuery] = useState('');
+  const [selectedKI, setSelectedKI] = useState<string>(''); // For create KD form
+  const [selectedSemester, setSelectedSemester] = useState<string>('1'); // For create KD form
+  const [selectedKD, setSelectedKD] = useState<BasicCompetence | null>(null);
+  const [isAddKDOpen, setIsAddKDOpen] = useState(false);
+  const [isEditKDOpen, setIsEditKDOpen] = useState(false);
+  const [isDeleteKDOpen, setIsDeleteKDOpen] = useState(false);
+  
+  // Edit KD form state
+  const [editKDForm, setEditKDForm] = useState({
+    core_competence_code: '',
+    name: '',
+    code: 0,
+    semester: 1 as 1 | 2,
+  });
+
+  // Reset create KD form when dialog opens
+  useEffect(() => {
+    if (isAddKDOpen) {
+      setSelectedKI('');
+      setSelectedSemester('1');
+    }
+  }, [isAddKDOpen]);
+
+  // Initialize edit KD form when dialog opens (only when opening, not on selectedKD changes)
+  useEffect(() => {
+    if (isEditKDOpen && selectedKD) {
+      setEditKDForm({
+        core_competence_code: selectedKD.core_competence_code,
+        name: selectedKD.name,
+        code: selectedKD.code,
+        semester: selectedKD.semester as 1 | 2,
+      });
+    }
+  }, [isEditKDOpen]); // Remove selectedKD to prevent re-initialization on refetch
 
   // Reset pagination when search changes
   useEffect(() => {
@@ -133,6 +183,14 @@ export function BankCoursePage() {
   const createQuizMutation = useCreateQuiz();
   const updateQuizMutation = useUpdateQuiz();
   const deleteQuizMutation = useDeleteQuiz();
+
+  // Competence hooks - KI is now fixed (read-only)
+  const { data: coreCompetenceOptions = [] } = useCoreCompetenceOptions(); // Only need options for KD forms
+  const { data: basicCompetences = [], isLoading: isLoadingKD} = useBasicCompetences();
+  // KI mutation hooks removed - KI is fixed, no CRUD
+  const createKDMutation = useCreateBasicCompetence();
+  const updateKDMutation = useUpdateBasicCompetence();
+  const deleteKDMutation = useDeleteBasicCompetence();
 
   // coursesData and quizzesData are already arrays from the hook
   const courses = coursesData || [];
@@ -210,6 +268,10 @@ export function BankCoursePage() {
           <TabsTrigger value="courses">
             <BookOpen className="mr-2 h-4 w-4" />
             Courses
+          </TabsTrigger>
+          <TabsTrigger value="competence">
+            <GraduationCap className="mr-2 h-4 w-4" />
+            Competence
           </TabsTrigger>
           <TabsTrigger value="quizzes">
             <FileQuestion className="mr-2 h-4 w-4" />
@@ -329,8 +391,15 @@ export function BankCoursePage() {
                             <div className="flex justify-end gap-1">
                               <AssignCourseButton 
                                 course={course} 
-                                onSuccess={() => {
-                                  queryClient.invalidateQueries({ queryKey: ['courses'] });
+                                onSuccess={async () => {
+                                  // Refetch courses list
+                                  await queryClient.invalidateQueries({ queryKey: ['courses'] });
+                                  // Refetch dashboard and instance stats
+                                  await queryClient.refetchQueries({ queryKey: ['dashboard-stats'] });
+                                  await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+                                  // Refetch notifications
+                                  await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+                                  await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
                                 }}
                               />
                               <Button
@@ -355,6 +424,18 @@ export function BankCoursePage() {
                                 title="Edit course"
                               >
                                 <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  navigate(`/courses/${course.id}/teaching-materials`, {
+                                    state: { course }
+                                  });
+                                }}
+                                title="Kelola Materi/Bahan Ajar"
+                              >
+                                <FileText className="h-4 w-4 text-blue-600" />
                               </Button>
                               <Button
                                 variant="ghost"
@@ -434,6 +515,129 @@ export function BankCoursePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* COMPETENCE TAB */}
+        <TabsContent value="competence" className="space-y-4">
+          {/* Competence Header */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-900">Competences</h2>
+              <p className="text-sm text-slate-600">Manage your competence library</p>
+            </div>
+            <Button onClick={() => setIsAddKDOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add KD
+            </Button>
+          </div>
+
+          {/* Competence Search */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  placeholder="Search competences by name..."
+                  value={kdSearchQuery}
+                  onChange={(e) => setKdSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Competences Table */}
+          <Card>
+            <CardHeader>
+              <CardTitle>All Competences ({basicCompetences.filter(kd => 
+                kd.name.toLowerCase().includes(kdSearchQuery.toLowerCase())
+              ).length})</CardTitle>
+              <CardDescription>Available competences in your library</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {isLoadingKD ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+                    <span className="ml-3 text-slate-600">Loading...</span>
+                  </div>
+                ) : basicCompetences.filter(kd => kd.name.toLowerCase().includes(kdSearchQuery.toLowerCase())).length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
+                      <GraduationCap className="h-8 w-8 text-slate-400" />
+                    </div>
+                    <h3 className="mt-4 text-lg font-semibold text-slate-900">No competences found</h3>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {kdSearchQuery ? 'Try adjusting your search query' : 'Get started by creating your first competence'}
+                    </p>
+                    {!kdSearchQuery && (
+                      <Button className="mt-4" onClick={() => setIsAddKDOpen(true)}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Create Competence
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>KI</TableHead>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Semester</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {basicCompetences
+                        .filter(kd => kd.name.toLowerCase().includes(kdSearchQuery.toLowerCase()))
+                        .map((kd: BasicCompetence) => (
+                        <TableRow key={kd.id}>
+                          <TableCell>
+                            <Badge variant="outline">KI-{kd.core_competence_code}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">{kd.code}</Badge>
+                          </TableCell>
+                          <TableCell>{kd.name}</TableCell>
+                          <TableCell>
+                            <Badge variant={kd.semester === 1 ? 'default' : 'secondary'}>
+                              Semester {kd.semester}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedKD(kd);
+                                  setIsEditKDOpen(true);
+                                }}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedKD(kd);
+                                  setIsDeleteKDOpen(true);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4 text-red-600" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  </div>
+                )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
 
         {/* QUIZZES TAB */}
         <TabsContent value="quizzes" className="space-y-4">
@@ -558,7 +762,16 @@ export function BankCoursePage() {
                             <div className="flex justify-end gap-1">
                               <AssignQuizButton 
                                 quiz={quiz}
-                                onSuccess={() => queryClient.invalidateQueries({ queryKey: ['quizzes'] })}
+                                onSuccess={async () => {
+                                  // Refetch quizzes list
+                                  await queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+                                  // Refetch dashboard and instance stats
+                                  await queryClient.refetchQueries({ queryKey: ['dashboard-stats'] });
+                                  await queryClient.refetchQueries({ queryKey: ['instance-stats'] });
+                                  // Refetch notifications
+                                  await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+                                  await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+                                }}
                               />
                               <Button
                                 variant="ghost"
@@ -1051,6 +1264,208 @@ export function BankCoursePage() {
             </Button>
             <Button variant="destructive" onClick={handleDeleteQuiz}>
               Delete Quiz
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== COMPETENCE DIALOGS ========== */}
+      
+      {/* KI CRUD Dialogs REMOVED - KI is now fixed/read-only (4 options) */}
+
+      {/* Add KD Dialog */}
+      <Dialog open={isAddKDOpen} onOpenChange={setIsAddKDOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Basic Competence (KD)</DialogTitle>
+            <DialogDescription>Create a new basic competence</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            
+            const name = formData.get('name') as string;
+            
+            // Validate
+            if (!selectedKI) {
+              toast.error('Pilih Kompetensi Inti (KI) terlebih dahulu');
+              return;
+            }
+            if (!name || name.length < 3) {
+              toast.error('Name minimal 3 karakter');
+              return;
+            }
+            
+            // Auto-generate code: get max code for selected KI and add 1
+            const kdWithSameKI = basicCompetences.filter(kd => kd.core_competence_code === selectedKI);
+            const maxCode = kdWithSameKI.length > 0 
+              ? Math.max(...kdWithSameKI.map(kd => kd.code))
+              : 0;
+            const nextCode = maxCode + 1;
+            
+            const form = e.currentTarget;
+            createKDMutation.mutate({
+              core_competence_code: selectedKI,
+              name: name,
+              code: nextCode,
+              semester: parseInt(selectedSemester, 10) as 1 | 2,
+            }, {
+              onSuccess: () => {
+                form.reset();
+                setSelectedKI('');
+                setSelectedSemester('1');
+                setIsAddKDOpen(false);
+                toast.success('Kompetensi Dasar berhasil dibuat');
+              },
+              onError: (error: any) => {
+                const errorMsg = error?.response?.data?.message || error?.message || 'Unknown error';
+                toast.error(`Gagal membuat KD: ${errorMsg}`);
+              }
+            });
+          }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="ki-select">Core Competence (KI) *</Label>
+              {coreCompetenceOptions.length === 0 ? (
+                <div className="text-sm text-slate-500 py-2">Loading KI options...</div>
+              ) : (
+                <Select value={selectedKI} onValueChange={setSelectedKI} required>
+                  <SelectTrigger id="ki-select">
+                    <SelectValue placeholder="Select KI" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {coreCompetenceOptions.map((option: CoreCompetenceOption) => (
+                      <SelectItem key={option.code} value={option.code}>
+                        KI-{option.code}: {option.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {selectedKI && (
+                <p className="text-xs text-slate-500">
+                  Code will be auto-generated: {(() => {
+                    const kdWithSameKI = basicCompetences.filter(kd => kd.core_competence_code === selectedKI);
+                    const maxCode = kdWithSameKI.length > 0 ? Math.max(...kdWithSameKI.map(kd => kd.code)) : 0;
+                    return maxCode + 1;
+                  })()}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Name * (min 3 chars)</Label>
+              <Input name="name" placeholder="KD description" required minLength={3} maxLength={255} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="semester-select">Semester *</Label>
+              <Select value={selectedSemester} onValueChange={setSelectedSemester} required>
+                <SelectTrigger id="semester-select">
+                  <SelectValue placeholder="Select Semester" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Semester 1</SelectItem>
+                  <SelectItem value="2">Semester 2</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddKDOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createKDMutation.isPending}>
+                {createKDMutation.isPending ? 'Creating...' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit KD Dialog */}
+      <Dialog open={isEditKDOpen} onOpenChange={setIsEditKDOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Basic Competence (KD)</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            if (!selectedKD) return;
+            updateKDMutation.mutate({
+              id: selectedKD.id,
+              data: editKDForm
+            }, {
+              onSuccess: () => setIsEditKDOpen(false)
+            });
+          }} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Core Competence (KI) *</Label>
+              <select 
+                value={editKDForm.core_competence_code}
+                onChange={(e) => setEditKDForm({...editKDForm, core_competence_code: e.target.value})}
+                className="w-full px-3 py-2 border rounded-md" 
+                required
+              >
+                {coreCompetenceOptions.map((option: CoreCompetenceOption) => (
+                  <option key={option.code} value={option.code}>KI-{option.code}: {option.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>Name *</Label>
+              <Input 
+                value={editKDForm.name}
+                onChange={(e) => setEditKDForm({...editKDForm, name: e.target.value})}
+                required 
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Code *</Label>
+                <Input 
+                  type="number" 
+                  value={editKDForm.code}
+                  onChange={(e) => setEditKDForm({...editKDForm, code: parseInt(e.target.value)})}
+                  required 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Semester *</Label>
+                <select 
+                  value={editKDForm.semester}
+                  onChange={(e) => setEditKDForm({...editKDForm, semester: parseInt(e.target.value) as 1 | 2})}
+                  className="w-full px-3 py-2 border rounded-md" 
+                  required
+                >
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
+                </select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditKDOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={updateKDMutation.isPending}>
+                {updateKDMutation.isPending ? 'Updating...' : 'Update'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete KD Dialog */}
+      <Dialog open={isDeleteKDOpen} onOpenChange={setIsDeleteKDOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Basic Competence</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{selectedKD?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteKDOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => {
+              if (selectedKD) {
+                deleteKDMutation.mutate(selectedKD.id, {
+                  onSuccess: () => setIsDeleteKDOpen(false)
+                });
+              }
+            }} disabled={deleteKDMutation.isPending}>
+              {deleteKDMutation.isPending ? 'Deleting...' : 'Delete'}
             </Button>
           </DialogFooter>
         </DialogContent>

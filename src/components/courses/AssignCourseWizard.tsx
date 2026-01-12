@@ -35,7 +35,7 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
   const [selectedStudyYear, setSelectedStudyYear] = useState('');
   const [selectedSemester, setSelectedSemester] = useState<1 | 2>(1);
 
-  // Step 3
+  // Step 3: Assignment Status
   const [assignment, setAssignment] = useState<CourseAssignment | null>(null);
 
   useEffect(() => {
@@ -47,9 +47,9 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
       const response: any = await instanceService.getInstances({ page: 1, page_size: 100 });
       console.log('[AssignCourseWizard] loadInstances response:', response);
       
-      // Handle response structure: interceptor returns { status, message, data }
-      // where data contains { data: [...], meta: {...} }
-      const instances = response?.data?.data || [];
+      // Response interceptor already unwraps response.data
+      // So response structure is: { status, message, data: [...instances...], meta }
+      const instances = response?.data || [];
       console.log('[AssignCourseWizard] instances:', instances);
       
       setInstances(instances);
@@ -117,6 +117,11 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
     return true;
   };
 
+  const handleNextToSubmit = () => {
+    // Backend will auto-fetch templates, no need for manual mapping
+    handleSubmit();
+  };
+
   const handleSubmit = async () => {
     if (!selectedInstance) return;
 
@@ -124,6 +129,9 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
       class_group_id: cgId,
       teacher_id: teacherMapping[cgId],
     }));
+
+    // Backend will automatically fetch templates with KI/KD from database
+    // No need for manual mapping anymore!
 
     setLoading(true);
     try {
@@ -134,12 +142,13 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
           subject_id: selectedSubject,
           study_year_id: selectedStudyYear,
           semester: selectedSemester,
+          // teaching_materials removed - backend auto-fetches templates
         },
       });
 
       toast.success('Course assignment created! Processing in background...');
       setAssignment(response.data);
-      setStep(3);
+      setStep(3); // Changed from 4 to 3 since we removed step 3
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to assign course');
     } finally {
@@ -362,6 +371,12 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
                 courseName={course.title}
                 instanceName={selectedInstance?.name || ''}
                 onComplete={() => onSuccess()}
+                onStatusChange={(status) => {
+                  // Immediately refetch stats when assignment completes
+                  if (status === 'completed') {
+                    onSuccess();
+                  }
+                }}
               />
             )}
           </div>
@@ -377,7 +392,11 @@ export default function AssignCourseWizard({ course, onClose, onSuccess }: Props
               </button>
 
               <button
-                onClick={step === 1 ? handleNextToMapping : handleSubmit}
+                onClick={
+                  step === 1
+                    ? handleNextToMapping
+                    : handleNextToSubmit
+                }
                 disabled={
                   loading ||
                   (step === 1 && !selectedInstance) ||

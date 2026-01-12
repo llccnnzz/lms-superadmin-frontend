@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { Search, Loader2, UserPlus, Shield } from 'lucide-react';
+import { Search, Loader2, UserPlus, Shield, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useFetchInstanceUsers, useAssignAdmin } from '@/hooks/use-user-instances';
+import { CreateAdminModal } from './CreateAdminModal';
 import type { Instance } from '@/types/instance.types';
 import type { LMSUser } from '@/types/user-instance.types';
 
@@ -30,6 +31,7 @@ interface SelectUserModalProps {
 export function SelectUserModal({ isOpen, onClose, instance, onSuccess }: SelectUserModalProps) {
   const [selectedUser, setSelectedUser] = useState<LMSUser | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   // Fetch available users from LMS
   const { data: lmsUsers, isLoading } = useFetchInstanceUsers(instance.id);
@@ -52,8 +54,7 @@ export function SelectUserModal({ isOpen, onClose, instance, onSuccess }: Select
         instanceId: instance.id,
         data: {
           lms_user_id: selectedUser.id,
-          name: selectedUser.name,
-          email: selectedUser.email,
+          // name and email will be fetched from LMS by backend
         }
       });
 
@@ -74,18 +75,38 @@ export function SelectUserModal({ isOpen, onClose, instance, onSuccess }: Select
     onClose();
   };
 
+  // Handle create admin success
+  const handleCreateSuccess = () => {
+    setIsCreateModalOpen(false);
+    onSuccess(); // Refresh the list
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[650px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-blue-600" />
-            Select User from {instance.name}
-          </DialogTitle>
-          <DialogDescription>
-            Choose an existing user from the LMS to assign as administrator
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={isOpen} onOpenChange={handleClose}>
+        <DialogContent className="sm:max-w-[650px]">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5 text-blue-600" />
+                  Select User from {instance.name}
+                </DialogTitle>
+                <DialogDescription className="mt-1.5">
+                  Choose an existing user from the LMS to assign as administrator
+                </DialogDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="shrink-0"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create New
+              </Button>
+            </div>
+          </DialogHeader>
 
         {/* Search */}
         <div className="relative">
@@ -198,5 +219,14 @@ export function SelectUserModal({ isOpen, onClose, instance, onSuccess }: Select
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    {/* Create Admin Modal */}
+    <CreateAdminModal
+      isOpen={isCreateModalOpen}
+      onClose={() => setIsCreateModalOpen(false)}
+      instance={instance}
+      onSuccess={handleCreateSuccess}
+    />
+  </>
   );
 }

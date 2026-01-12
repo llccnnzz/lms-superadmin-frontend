@@ -4,3 +4,4 @@
  */
 
 export { SelectUserModal } from './SelectUserModal';
+export { CreateAdminModal } from './CreateAdminModal';

@@ -3,11 +3,12 @@
  * Real-time server monitoring dashboard - similar to Adminium LMS
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useMonitoring, useMonitoringStats, useRefreshAllMonitoring, useRefreshInstanceMonitoring } from '@/hooks/use-monitoring';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { InstanceDetailModal } from '@/components/monitoring';
 import {
   Table,
@@ -26,15 +27,34 @@ import {
   AlertTriangle,
   CheckCircle,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
+  Search,
 } from 'lucide-react';
 
 export function MonitorPage() {
   const [currentPage, setCurrentPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const pageSize = 10;
 
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchQuery(searchInput);
+      setCurrentPage(1); // Reset to first page when search changes
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   // Fetch monitoring data
-  const { data: monitoringData, isLoading, isError: isMonitoringError } = useMonitoring({ page: currentPage, page_size: pageSize });
+  const { data: monitoringData, isLoading, isError: isMonitoringError } = useMonitoring({ 
+    page: currentPage, 
+    page_size: pageSize,
+    search: searchQuery 
+  });
   const { data: stats, isError: isStatsError } = useMonitoringStats();
   const refreshAllMutation = useRefreshAllMonitoring();
   const refreshInstanceMutation = useRefreshInstanceMonitoring();
@@ -194,13 +214,28 @@ export function MonitorPage() {
       {/* Server Instances Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center space-x-2">
-            <Activity className="h-5 w-5 text-blue-600" />
-            <span>Server Instances</span>
-          </CardTitle>
-          <CardDescription>
-            Real-time monitoring of all school server instances
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center space-x-2">
+                <Activity className="h-5 w-5 text-blue-600" />
+                <span>Server Instances</span>
+              </CardTitle>
+              <CardDescription>
+                Real-time monitoring of all school server instances
+              </CardDescription>
+            </div>
+            
+            {/* Search Input */}
+            <div className="relative w-80">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="Search by name or IP address..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -337,24 +372,51 @@ export function MonitorPage() {
           )}
           
           {/* Pagination */}
-          {!isLoading && serverInstances.length > 0 && (
+          {!isLoading && (
             <div className="flex items-center justify-between mt-4 pt-4 border-t">
-              <div className="text-sm text-slate-600">
-                Showing {(currentPage - 1) * pageSize + 1} to{' '}
-                {Math.min(currentPage * pageSize, total)} of {total} servers
-              </div>
-              <div className="flex gap-2">
+              <p className="text-sm text-slate-500">
+                Showing {serverInstances.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}-
+                {Math.min(currentPage * pageSize, total)} of {total}
+              </p>
+              <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
                 >
+                  <ChevronLeft className="h-4 w-4 mr-1" />
                   Previous
                 </Button>
-                <span className="flex items-center px-3 text-sm">
-                  Page {currentPage} of {totalPages}
-                </span>
+                
+                {/* Page numbers */}
+                <div className="flex gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = currentPage - 2 + i;
+                    }
+                    
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={currentPage === pageNum ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className="w-9"
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  })}
+                </div>
+
                 <Button
                   variant="outline"
                   size="sm"
@@ -362,6 +424,7 @@ export function MonitorPage() {
                   disabled={currentPage >= totalPages}
                 >
                   Next
+                  <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
             </div>

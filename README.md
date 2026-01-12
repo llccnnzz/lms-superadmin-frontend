@@ -1,89 +1,126 @@
-# 🎓 LMS Super Admin Frontend
+# LMS Superadmin Frontend
 
-Modern, responsive admin dashboard for managing Learning Management System instances built with React, TypeScript, and Vite.
+Admin dashboard untuk mengelola multiple LMS (Learning Management System) instances sekolah.
 
-## ✨ Features
+## Tech Stack
 
-### 🔐 Authentication
-- Secure login with JWT tokens
-- Forgot password & reset functionality
-- Auto token refresh
-- Protected routes
+| Category | Technology |
+|----------|------------|
+| **Framework** | React 19.1 + TypeScript 5.9 |
+| **Build Tool** | Vite 5.4 |
+| **Routing** | React Router DOM 7.9 |
+| **State Management** | Zustand 5.0 + TanStack React Query 5.90 |
+| **Forms** | React Hook Form 7.66 + Zod 4.1 |
+| **Styling** | TailwindCSS 4.1 + Radix UI |
+| **HTTP Client** | Axios 1.13 |
+| **Icons** | Lucide React 0.552 |
+| **Charts** | Recharts 3.4 |
+| **Animations** | Framer Motion 12.23 |
+| **Notifications** | Sonner 2.0 |
 
-### 📊 Dashboard
-- Instance statistics (Total, Active, Inactive, Uptime)
-- Recent instances list
-- Activity timeline
-- Quick action buttons
+## Project Structure
 
-### 🖥️ Instance Management
-- Full CRUD operations
-- Search & pagination
-- Status monitoring (Online/Offline/Installing)
-- Health check integration
-- Logo upload support
+```
+lms-superadmin-frontend/
+├── src/
+│   ├── api/                    # API services (12 files)
+│   │   ├── client.ts           # Axios instance + interceptors
+│   │   ├── auth.service.ts     # Authentication API
+│   │   ├── instance.service.ts # Instance management
+│   │   ├── course.service.ts   # Course & Quiz API
+│   │   └── ...
+│   ├── components/             # React components
+│   │   ├── ui/                 # shadcn/ui components (14)
+│   │   ├── layout/             # Sidebar, Navbar, MainLayout
+│   │   ├── common/             # ProtectedRoute
+│   │   ├── courses/            # Course components (7)
+│   │   ├── quizzes/            # Quiz components (7)
+│   │   ├── competence/         # KI/KD components (3)
+│   │   └── ...
+│   ├── hooks/                  # Custom React Query hooks (11)
+│   ├── pages/                  # Page components (13)
+│   ├── stores/                 # Zustand store
+│   ├── types/                  # TypeScript types (14)
+│   ├── config/                 # API config & endpoints
+│   ├── lib/                    # Utilities
+│   └── utils/                  # Helper functions
+├── public/                     # Static assets
+├── Dockerfile                  # Docker build config
+├── nginx.conf                  # Nginx config for production
+└── package.json
+```
 
-### 📚 Content Management
-- **Courses:** Create, edit, delete courses
-- **Quizzes:** Create quizzes with dynamic questions
-- Tab-based interface
-- Assignment to instances
+## Features
 
-### 📊 Monitoring
-- Activity logs with filtering (Info/Success/Warning/Error)
-- Search functionality
-- Export logs capability
-- Real-time event tracking
+### Authentication
+- Login dengan email & password
+- JWT token dengan auto-refresh
+- Forgot password & reset password
+- User invitation system
 
-### 👥 Access Control
-- User instance management
-- Operator creation per instance
-- Role assignment (Admin/Operator)
-- Status management (Active/Inactive)
+### Dashboard
+- Overview statistics (instances, courses, quizzes)
+- Recent activities
+- Quick actions
 
-### 📧 Invitations
-- Send admin invitations
-- Track invitation status (Pending/Accepted/Expired)
-- Resend pending invites
-- Invitation management
+### Instance Management
+- CRUD LMS instances (sekolah)
+- SSH-based installation monitoring
+- Instance health check
+- Logo upload dengan image cropping
 
-### 👤 Profile Settings
-- Profile photo upload
+### Bank Course
+- **Courses Tab:** CRUD course templates
+- **Quizzes Tab:** CRUD quiz templates dengan questions
+- **Competence Tab:** KI/KD management
+- **Teaching Materials:** Template materi per course
+
+### Course Assignment
+- 3-step wizard untuk assign course ke instance
+- Mapping: class groups, teachers, subject, semester
+- Real-time status tracking
+
+### Quiz Assignment
+- Select courses from target instance
+- Schedule dengan start/end date
+- Background processing status
+
+### Access Control
+- Assign admin ke instance
+- Fetch users dari LMS via SSH
+- Create new admin
+
+### Server Monitoring
+- CPU, Memory, Disk usage
+- Response time tracking
+- Uptime percentage
+- Historical charts
+
+### Invitations
+- Invite new operators via email
+- Resend invitation
+- Track invitation status
+
+### Profile
+- Update profile info
 - Change password
-- Account information display
-- Security tips
+- Upload profile photo dengan crop
 
-### 🔔 Notifications
-- Real-time notifications
-- Mark as read/unread
-- Delete notifications
-- Type-based filtering
+### Notifications
+- Real-time notification panel
+- Mark as read
+- Full notifications page
 
-## 🛠️ Tech Stack
-
-- **Framework:** React 18.3 + TypeScript 5.8
-- **Build Tool:** Vite 7.2
-- **Routing:** React Router v6
-- **State Management:** Zustand + TanStack Query v5
-- **Forms:** React Hook Form + Zod
-- **Styling:** TailwindCSS v4
-- **UI Components:** shadcn/ui (Radix UI)
-- **Icons:** Lucide React
-- **HTTP Client:** Axios
-- **Animations:** Framer Motion (optional)
-- **Toasts:** Sonner
-
-## 🚀 Getting Started
+## Quick Start
 
 ### Prerequisites
-- Node.js 18+ (recommended: 20+)
-- npm or yarn
-- Backend API running on `http://localhost:8080`
+- Node.js 20+
+- npm atau yarn
 
 ### Installation
 
 ```bash
-# Clone the repository
+# Clone repository
 git clone <repository-url>
 cd lms-superadmin-frontend
 
@@ -93,6 +130,9 @@ npm install
 # Copy environment file
 cp .env.example .env
 
+# Edit .env with your configuration
+nano .env
+
 # Start development server
 npm run dev
 ```
@@ -100,191 +140,129 @@ npm run dev
 ### Environment Variables
 
 ```env
+# API Configuration
 VITE_API_BASE_URL=http://localhost:8080/api/v1
+
+# Application
 VITE_APP_NAME=LMS Super Admin
 VITE_APP_VERSION=1.0.0
+
+# Features
 VITE_ENABLE_DARK_MODE=true
 VITE_ENABLE_NOTIFICATIONS=true
 ```
 
-## 📦 Scripts
+## Available Scripts
 
 ```bash
-# Development
-npm run dev          # Start dev server (http://localhost:5173)
+# Development server
+npm run dev
 
-# Build
-npm run build        # Build for production
-npm run preview      # Preview production build
+# Build for production
+npm run build
 
-# Linting
-npm run lint         # Run ESLint
+# Build with TypeScript check
+npm run build:check
+
+# Preview production build
+npm run preview
+
+# Lint code
+npm run lint
 ```
 
-## 📁 Project Structure
+## Docker Deployment
 
-```
-src/
-├── api/              # API client & services
-│   ├── client.ts     # Axios instance with interceptors
-│   ├── auth.service.ts
-│   ├── instance.service.ts
-│   └── course.service.ts
-├── components/
-│   ├── ui/           # Reusable UI components
-│   ├── layout/       # Layout components (Sidebar, Navbar)
-│   └── common/       # Common components (ProtectedRoute)
-├── pages/            # Page components
-│   ├── login.page.tsx
-│   ├── dashboard.page.tsx
-│   ├── instances.page.tsx
-│   ├── bank-course.page.tsx
-│   ├── monitor.page.tsx
-│   ├── access-control.page.tsx
-│   ├── invites.page.tsx
-│   ├── profile.page.tsx
-│   └── notifications.page.tsx
-├── stores/           # Zustand stores
-│   └── auth.store.ts
-├── types/            # TypeScript type definitions
-├── lib/              # Utilities
-├── config/           # Configuration files
-└── App.tsx           # Main app component
+### Build Image
+```bash
+docker build -t lms-superadmin-frontend .
 ```
 
-## 🎨 Design System
+### Run Container
+```bash
+docker run -d -p 80:80 --name lms-frontend lms-superadmin-frontend
+```
 
-### Colors
-- **Primary:** Blue-600 (#2563eb)
-- **Success:** Green-600
-- **Warning:** Yellow-600
-- **Error:** Red-600
-- **Background:** Slate-50 / Slate-950 (dark)
+### Docker Compose
+```yaml
+services:
+  frontend:
+    build: ./lms-superadmin-frontend
+    ports:
+      - "3000:80"
+    environment:
+      - VITE_API_BASE_URL=http://api:8080/api/v1
+    depends_on:
+      - api
+```
 
-### Components
-- Consistent rounded corners (8px)
-- Shadow system (sm, md, lg)
-- Smooth transitions (200ms)
-- Responsive breakpoints (sm, md, lg, xl)
+## Pages
 
-## 🔑 Key Features
+| Route | Page | Description |
+|-------|------|-------------|
+| `/login` | LoginPage | User authentication |
+| `/forgot-password` | ForgotPasswordPage | Request password reset |
+| `/reset-password` | ResetPasswordPage | Set new password |
+| `/activate-invite` | ActivateInvitePage | Accept invitation |
+| `/dashboard` | DashboardPage | Main dashboard |
+| `/instances` | InstancesPage | Manage LMS instances |
+| `/bank-course` | BankCoursePage | Courses, Quizzes, KI/KD |
+| `/courses/:id/teaching-materials` | ManageTeachingMaterialsPage | Materials per course |
+| `/monitor` | MonitorPage | Server monitoring |
+| `/access-control` | AccessControlPage | Instance admins |
+| `/invites` | InvitesPage | User invitations |
+| `/profile` | ProfilePage | User profile |
+| `/notifications` | NotificationsPage | All notifications |
+
+## API Integration
 
 ### Authentication Flow
-1. User logs in with email & password
-2. JWT tokens stored in localStorage
-3. Auto token refresh on 401
-4. Redirect to login on auth failure
+1. Login → Store tokens di localStorage
+2. Axios interceptor → Add Bearer token ke requests
+3. 401 Response → Auto refresh token
+4. Refresh failed → Redirect to login
 
-### API Integration
-- Centralized axios client
-- Auto token injection
-- Type-safe API calls
-- Error handling
-- Loading states
-
-### Form Validation
-- Zod schema validation
-- Real-time error display
-- Type-safe form data
-- Required field indicators
-
-## 📊 Statistics
-
-```
-Total Files:        60+ files
-Lines of Code:      ~6,000 lines
-Components:         25+ components
-Pages:              9 pages
-API Services:       3 services
-Build Time:         ~8 seconds
-Bundle Size:        ~452 KB (136 KB gzipped)
+### React Query Configuration
+```typescript
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 ```
 
-## 🧪 Testing
+## UI Components
 
-```bash
-# Unit tests (if implemented)
-npm run test
+Menggunakan shadcn/ui components:
+- Avatar, Badge, Button, Card
+- Dialog, Input, Label, Select
+- Slider, Switch, Table, Tabs
+- Textarea, Tooltip
 
-# E2E tests (if implemented)
-npm run test:e2e
-```
+## State Management
 
-## 🚢 Deployment
+### Zustand (auth.store.ts)
+- User data
+- Access/refresh tokens
+- Authentication status
 
-### Build for Production
+### React Query
+- Server state caching
+- Automatic refetching
+- Mutation dengan cache invalidation
 
-```bash
-npm run build
-```
+## Contributing
 
-The build artifacts will be in the `dist/` directory.
-
-### Deploy to Vercel
-
-```bash
-vercel --prod
-```
-
-### Deploy to Netlify
-
-```bash
-netlify deploy --prod
-```
-
-## 📝 API Endpoints
-
-All API calls are made to the backend at:
-- Base URL: `http://localhost:8080/api/v1`
-
-Key endpoints:
-- `POST /auth/login` - User login
-- `POST /auth/logout` - User logout
-- `POST /auth/refresh` - Refresh token
-- `GET /instances` - List instances
-- `POST /instances` - Create instance
-- `GET /courses` - List courses
-- `GET /quizzes` - List quizzes
-- `GET /notifications` - List notifications
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+1. Fork repository
+2. Create feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit changes (`git commit -m 'Add amazing feature'`)
 4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+5. Open Pull Request
 
-## 📄 License
+## License
 
-This project is private and proprietary.
-
-## 👨‍💻 Development Timeline
-
-**7-Day Sprint:**
-- Day 1: Foundation & Architecture
-- Day 2: Authentication Flow
-- Day 3: Layout & Dashboard
-- Day 4: Instances Management
-- Day 5: Bank Course & Quiz
-- Day 6: Monitor, Access Control & Invites
-- Day 7: Profile, Notifications & Polish
-
-## 🎯 Future Enhancements
-
-- [ ] Real-time WebSocket notifications
-- [ ] Dark mode toggle
-- [ ] Advanced filtering & sorting
-- [ ] Bulk operations
-- [ ] Export to CSV/Excel
-- [ ] Advanced analytics dashboard
-- [ ] Multi-language support
-- [ ] Mobile app (React Native)
-
-## 📧 Support
-
-For support, email: admin@lms-superadmin.com
-
----
-
-Built with ❤️ using React + TypeScript + Vite
+MIT License - see LICENSE file for details.

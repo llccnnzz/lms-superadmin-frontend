@@ -13,7 +13,10 @@ RUN npm install --legacy-peer-deps
 # Copy source code
 COPY . .
 
-# Build application
+# Copy production environment file
+COPY .env.production .env
+
+# Build application for production
 RUN npm run build
 
 # Production stage with Nginx

@@ -8,6 +8,7 @@ export interface LMSUser {
   id: number;
   name: string;
   email: string;
+  username: string;
   userable_type: string | null;
   userable_id: number | null;
   is_active: boolean;
@@ -23,6 +24,7 @@ export interface UserInstance {
   lms_user_id: number;
   email: string;
   name: string;
+  username: string;
   role: string;
   is_active: boolean;
   assigned_by: string;
@@ -33,15 +35,15 @@ export interface UserInstance {
 }
 
 // Assign user as admin (SSH injection)
+// Note: name and email are fetched from LMS by backend
 export interface AssignUserInstanceRequest {
   lms_user_id: number;
-  name: string;
-  email: string;
 }
 
-// Update user instance (only name & is_active)
+// Update user instance (name, email, and is_active)
 export interface UpdateUserInstanceRequest {
   name?: string;
+  email?: string;
   is_active?: boolean;
 }
 
@@ -65,4 +67,24 @@ export interface UserInstancesByInstanceParams {
   page?: number;
   page_size?: number;
   search?: string; // Search within instance users
+}
+
+// Create Remote Admin Request (via Artisan command)
+export interface CreateRemoteAdminRequest {
+  name: string;
+  email: string;
+  username: string;
+  password: string;
+}
+
+// Create Remote Admin Response
+export interface CreateRemoteAdminResponse {
+  lms_user_id: number;
+  superadmin_user_id: string;
+  name: string;
+  email: string;
+  username: string;
+  instance_id: string;
+  instance_name: string;
+  message: string;
 }

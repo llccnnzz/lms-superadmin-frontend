@@ -12,7 +12,6 @@ import type {
   Quiz,
   CreateQuizRequest,
   UpdateQuizRequest,
-  AssignToInstanceRequest,
   InstanceMetadata,
   CourseAssignRequest,
   CourseAssignment,
@@ -32,13 +31,6 @@ export async function getCourses(params: PaginationParams) {
   if (params.search) queryParams.append('search', params.search);
 
   return get<PaginatedResponse<Course>>(`${ENDPOINTS.COURSES.BASE}?${queryParams.toString()}`);
-}
-
-/**
- * Get course by ID
- */
-export async function getCourse(id: string) {
-  return get<Course>(ENDPOINTS.COURSES.BY_ID(id));
 }
 
 /**
@@ -83,25 +75,6 @@ export async function getAssignmentStatus(assignmentId: string) {
   return get<CourseAssignment>(ENDPOINTS.COURSE_ASSIGNMENTS.BY_ID(assignmentId));
 }
 
-/**
- * Unassign course from instance
- */
-export async function unassignCourseFromInstance(courseId: string, instanceId: string) {
-  return del(ENDPOINTS.COURSES.UNASSIGN(courseId, instanceId));
-}
-
-/**
- * Get instances that have this course assigned
- */
-export async function getCourseInstances(id: string, params?: PaginationParams) {
-  const queryParams = new URLSearchParams();
-  if (params?.page) queryParams.append('page', params.page.toString());
-  if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-  
-  const query = queryParams.toString();
-  return get<PaginatedResponse<any>>(`${ENDPOINTS.COURSES.INSTANCES(id)}${query ? '?' + query : ''}`);
-}
-
 // ============= QUIZZES =============
 
 /**
@@ -144,28 +117,3 @@ export async function deleteQuiz(id: string) {
   return del(ENDPOINTS.QUIZZES.BY_ID(id));
 }
 
-/**
- * Assign quiz to instance
- */
-export async function assignQuizToInstance(id: string, data: AssignToInstanceRequest) {
-  return post(ENDPOINTS.QUIZZES.ASSIGN(id), data);
-}
-
-/**
- * Unassign quiz from instance
- */
-export async function unassignQuizFromInstance(quizId: string, instanceId: string) {
-  return del(ENDPOINTS.QUIZZES.UNASSIGN(quizId, instanceId));
-}
-
-/**
- * Get instances that have this quiz assigned
- */
-export async function getQuizInstances(id: string, params?: PaginationParams) {
-  const queryParams = new URLSearchParams();
-  if (params?.page) queryParams.append('page', params.page.toString());
-  if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-  
-  const query = queryParams.toString();
-  return get<PaginatedResponse<any>>(`${ENDPOINTS.QUIZZES.INSTANCES(id)}${query ? '?' + query : ''}`);
-}

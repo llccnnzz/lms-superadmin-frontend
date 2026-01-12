@@ -9,6 +9,7 @@ interface Props {
   courseName: string;
   instanceName: string;
   onComplete: () => void;
+  onStatusChange?: (status: string) => void;
 }
 
 export default function AssignmentStatusModal({
@@ -16,9 +17,11 @@ export default function AssignmentStatusModal({
   courseName,
   instanceName,
   onComplete,
+  onStatusChange,
 }: Props) {
   const [assignment, setAssignment] = useState<CourseAssignment | null>(null);
   const [polling, setPolling] = useState(true);
+  const [hasNotifiedCompletion, setHasNotifiedCompletion] = useState(false);
 
   useEffect(() => {
     fetchStatus();
@@ -40,6 +43,12 @@ export default function AssignmentStatusModal({
 
       if (data.status === 'completed' || data.status === 'failed') {
         setPolling(false);
+        
+        // Notify parent component when status changes to completed (only once)
+        if (!hasNotifiedCompletion && onStatusChange) {
+          setHasNotifiedCompletion(true);
+          onStatusChange(data.status);
+        }
       }
     } catch (error) {
       // Silently fail - status will retry in next poll

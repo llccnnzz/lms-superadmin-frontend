@@ -9,10 +9,10 @@ import { toast } from 'sonner';
 import type {
   LMSUser,
   AssignUserInstanceRequest,
-  CreateUserInstanceRequest,
   UpdateUserInstanceRequest,
   UserInstanceListParams,
   UserInstance,
+  CreateRemoteAdminRequest,
 } from '@/types/user-instance.types';
 import type { PaginatedApiResponse } from '@/types';
 
@@ -45,45 +45,6 @@ export function useUserInstance(id: string) {
 }
 
 /**
- * Get user instance by instance ID
- */
-export function useUserInstanceByInstanceId(instanceId: string) {
-  return useQuery<UserInstance>({
-    queryKey: ['user-instances', 'by-instance', instanceId],
-    queryFn: async () => {
-      const response = await userInstanceService.getByInstanceId(instanceId);
-      return response;
-    },
-    enabled: !!instanceId,
-  });
-}
-
-/**
- * Create user instance
- */
-export function useCreateUserInstance() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: CreateUserInstanceRequest) => {
-      const response = await userInstanceService.create(data);
-      return response;
-    },
-    onSuccess: async () => {
-      // Refetch user instances list
-      await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
-      // ✅ Refetch notification panel AND unread count
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
-      toast.success('User instance created successfully');
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create user instance');
-    },
-  });
-}
-
-/**
  * Update user instance
  */
 export function useUpdateUserInstance() {
@@ -108,56 +69,7 @@ export function useUpdateUserInstance() {
   });
 }
 
-/**
- * Delete user instance
- */
-export function useDeleteUserInstance() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await userInstanceService.delete(id);
-    },
-    onSuccess: async () => {
-      // Refetch user instances list
-      await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
-      // ✅ Refetch notification panel AND unread count
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
-      toast.success('User instance deleted successfully');
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete user instance');
-    },
-  });
-}
-
-/**
- * Toggle user instance status
- */
-export function useToggleUserInstanceStatus() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
-      const response = await userInstanceService.toggleStatus(id, isActive);
-      return response;
-    },
-    onSuccess: async () => {
-      // Refetch user instances list
-      await queryClient.invalidateQueries({ queryKey: ['user-instances'] });
-      // ✅ Refetch notification panel AND unread count
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
-      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
-      toast.success('User status updated successfully');
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update user status');
-    },
-  });
-}
-
-// ===== NEW HOOKS FOR SSH INJECTION PATTERN =====
+// ===== HOOKS FOR SSH INJECTION PATTERN =====
 
 /**
  * Fetch available users from LMS instance via SSH
@@ -262,6 +174,45 @@ export function useRemoveAdmin() {
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to remove admin');
+    },
+  });
+}
+
+/**
+ * Create new admin in remote LMS instance
+ */
+export function useCreateRemoteAdmin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ 
+      instanceId, 
+      data 
+    }: { 
+      instanceId: string; 
+      data: CreateRemoteAdminRequest 
+    }) => {
+      const response = await userInstanceService.createRemoteAdmin(instanceId, data);
+      return response;
+    },
+    onSuccess: async (_, variables) => {
+      // Invalidate all related queries
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-admins', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['instance-users', variables.instanceId] 
+      });
+      await queryClient.invalidateQueries({ 
+        queryKey: ['user-instances'] 
+      });
+      // ✅ Refetch notification panel AND unread count
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'panel'] });
+      await queryClient.refetchQueries({ queryKey: ['notifications', 'unread-count'] });
+      toast.success('Admin created successfully');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create admin');
     },
   });
 }

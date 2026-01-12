@@ -59,16 +59,14 @@ export function AssignQuizWizard({ quiz, onClose, onSuccess }: Props) {
     setLoadingInstances(true);
     try {
       const response: any = await instanceService.getInstances({ page: 1, page_size: 100 });
-      console.log('[AssignQuizWizard] loadInstances response:', response);
       
-      // Handle response structure: interceptor returns { status, message, data }
-      // where data contains { data: [...], meta: {...} }
-      const instances = response?.data?.data || [];
-      console.log('[AssignQuizWizard] instances:', instances);
+      // Response interceptor already unwraps response.data
+      // So response structure is: { status, message, data: [...instances...], meta }
+      const instances = response?.data || [];
       
       setInstances(instances);
     } catch (error) {
-      console.error('[AssignQuizWizard] loadInstances error:', error);
+      console.error('[AssignQuizWizard] Failed to load instances:', error);
       toast.error('Failed to load instances');
       setInstances([]); // Set empty array on error to prevent undefined
     } finally {
@@ -158,6 +156,12 @@ export function AssignQuizWizard({ quiz, onClose, onSuccess }: Props) {
         onClose={() => {
           setAssignmentId(null);
           onSuccess?.();
+        }}
+        onStatusChange={(status) => {
+          // Immediately refetch stats when assignment completes
+          if (status === 'completed') {
+            onSuccess?.();
+          }
         }}
       />
     );

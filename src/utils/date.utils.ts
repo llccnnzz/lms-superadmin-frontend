@@ -32,17 +32,3 @@ export function formatTimeAgo(timestamp: string): string {
   return `${years} year${years > 1 ? 's' : ''} ago`;
 }
 
-/**
- * Format date to readable string (e.g., "Nov 14, 2024 at 9:30 AM")
- */
-export function formatDateTime(timestamp: string): string {
-  const date = new Date(timestamp);
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-}

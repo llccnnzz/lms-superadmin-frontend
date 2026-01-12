@@ -7,7 +7,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'success' | 'warning' | 'error' | 'secondary';
+  variant?: 'default' | 'success' | 'warning' | 'error' | 'secondary' | 'destructive' | 'outline';
 }
 
 export function Badge({ className, variant = 'default', ...props }: BadgeProps) {
@@ -17,6 +17,8 @@ export function Badge({ className, variant = 'default', ...props }: BadgeProps) 
     warning: 'bg-yellow-100 text-yellow-700',
     error: 'bg-red-100 text-red-700',
     secondary: 'bg-slate-100 text-slate-700',
+    destructive: 'bg-red-500 text-white',
+    outline: 'border border-slate-300 bg-white text-slate-700',
   };
 
   return (

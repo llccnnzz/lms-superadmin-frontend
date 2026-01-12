@@ -4,10 +4,10 @@
  */
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Edit2, Trash2, Save, X, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, Save, X, Loader2} from 'lucide-react';
 import { useAddQuestion, useUpdateQuestion, useDeleteQuestion, useQuiz } from '@/hooks/use-quiz';
 import type { Quiz, QuizQuestion } from '@/types';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,18 +19,81 @@ import { Badge } from '@/components/ui/badge';
 // Schema for adding question
 const addQuestionSchema = z.object({
   question_text: z.string().min(5, 'Question must be at least 5 characters'),
-  question_type: z.enum(['multiple_choice', 'multiple_select', 'essay', 'true_false']),
+  question_type: z.enum(['multiple_choice', 'multiple_select', 'essay']),
   points: z.number().min(0.01, 'Points must be at least 0.01'),
   order_index: z.number().min(0),
-});
+  options: z.array(
+    z.object({
+      option_text: z.string().min(1, 'Option text required'),
+      is_correct: z.boolean(),
+      order_index: z.number(),
+    })
+  ).optional(),
+}).refine(
+  (data) => {
+    // Validate options for MC/MS
+    if (data.question_type === 'multiple_choice' || data.question_type === 'multiple_select') {
+      if (!data.options || data.options.length < 2) {
+        return false;
+      }
+      const validOptions = data.options.filter(opt => opt.option_text && opt.option_text.trim().length > 0);
+      if (validOptions.length < 2) {
+        return false;
+      }
+      const correctCount = data.options.filter(opt => opt.is_correct && opt.option_text && opt.option_text.trim().length > 0).length;
+      if (data.question_type === 'multiple_choice' && correctCount !== 1) {
+        return false;
+      }
+      if (data.question_type === 'multiple_select' && correctCount < 1) {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'MC/MS questions must have at least 2 valid options with correct answers',
+  }
+);
 
 // Schema for editing question
 const editQuestionSchema = z.object({
   question_text: z.string().min(5, 'Question must be at least 5 characters'),
+  question_type: z.enum(['multiple_choice', 'multiple_select', 'essay']),
   points: z.number().min(0.01, 'Points must be at least 0.01'),
   order_index: z.number().min(0),
   is_active: z.boolean(),
-});
+  options: z.array(
+    z.object({
+      option_text: z.string().min(1, 'Option text required'),
+      is_correct: z.boolean(),
+      order_index: z.number(),
+    })
+  ).optional(),
+}).refine(
+  (data) => {
+    // Validate options for MC/MS
+    if (data.question_type === 'multiple_choice' || data.question_type === 'multiple_select') {
+      if (!data.options || data.options.length < 2) {
+        return false;
+      }
+      const validOptions = data.options.filter(opt => opt.option_text && opt.option_text.trim().length > 0);
+      if (validOptions.length < 2) {
+        return false;
+      }
+      const correctCount = data.options.filter(opt => opt.is_correct && opt.option_text && opt.option_text.trim().length > 0).length;
+      if (data.question_type === 'multiple_choice' && correctCount !== 1) {
+        return false;
+      }
+      if (data.question_type === 'multiple_select' && correctCount < 1) {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'MC/MS questions must have at least 2 valid options with correct answers',
+  }
+);
 
 type AddQuestionFormData = z.infer<typeof addQuestionSchema>;
 type EditQuestionFormData = z.infer<typeof editQuestionSchema>;
@@ -61,13 +124,29 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
       question_text: '',
       question_type: 'multiple_choice',
       points: 10,
-      order_index: (quizDetail?.questions?.length || 0) + 1,
+      order_index: 1,
+      options: [
+        { option_text: '', is_correct: false, order_index: 0 },
+        { option_text: '', is_correct: false, order_index: 1 },
+      ],
     },
+  });
+
+  // Field array for add options
+  const { fields: addOptionFields, append: appendAddOption, remove: removeAddOption } = useFieldArray({
+    control: addForm.control,
+    name: 'options',
   });
 
   // Form for editing question
   const editForm = useForm<EditQuestionFormData>({
     resolver: zodResolver(editQuestionSchema),
+  });
+
+  // Field array for edit options
+  const { fields: editOptionFields, append: appendEditOption, remove: removeEditOption } = useFieldArray({
+    control: editForm.control,
+    name: 'options',
   });
 
   const handleAddQuestion = async (data: AddQuestionFormData) => {
@@ -78,11 +157,24 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
         question_type: data.question_type,
         points: data.points,
         order_index: data.order_index,
-        options: [], // Empty for now, user needs to use CreateQuizForm for full question creation
+        // Include options only for MC/MS
+        options: (data.question_type === 'multiple_choice' || data.question_type === 'multiple_select')
+          ? data.options
+          : [],
       },
     });
     setIsAdding(false);
-    addForm.reset();
+    // Reset form to default values (order_index will be set when Add Question clicked again)
+    addForm.reset({
+      question_text: '',
+      question_type: 'multiple_choice',
+      points: 10,
+      order_index: 1,
+      options: [
+        { option_text: '', is_correct: false, order_index: 0 },
+        { option_text: '', is_correct: false, order_index: 1 },
+      ],
+    });
   };
 
   const handleEditQuestion = async (questionId: string, data: EditQuestionFormData) => {
@@ -91,9 +183,14 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
       questionId,
       data: {
         question_text: data.question_text,
+        question_type: data.question_type,
         points: data.points,
         order_index: data.order_index,
         is_active: data.is_active,
+        // Include options only for MC/MS
+        options: (data.question_type === 'multiple_choice' || data.question_type === 'multiple_select')
+          ? data.options
+          : undefined,
       },
     });
     setEditingQuestionId(null);
@@ -115,9 +212,15 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
     setEditingQuestionId(question.id);
     editForm.reset({
       question_text: question.question_text || '',
+      question_type: question.question_type,
       points: question.points,
       order_index: question.order_index,
       is_active: question.is_active,
+      options: question.options?.map((opt, idx) => ({
+        option_text: opt.option_text || '',
+        is_correct: opt.is_correct,
+        order_index: idx,
+      })) || [],
     });
   };
 
@@ -127,22 +230,11 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
         <DialogHeader>
           <DialogTitle>Manage Questions - {quiz.title}</DialogTitle>
           <DialogDescription>
-            Add, edit, or delete quiz questions. Note: Editing options requires recreating the question.
+            Add, edit, or delete quiz questions. You can fully edit questions including type and options.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto space-y-4">
-          {/* Info Alert */}
-          <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-            <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-medium">Limited Editing</p>
-              <p className="text-xs mt-1">
-                You can only edit question text, points, and order. To change question type or options, 
-                please delete and recreate the question using the main quiz form.
-              </p>
-            </div>
-          </div>
 
           {/* Loading State */}
           {isLoadingQuiz ? (
@@ -159,7 +251,14 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                     Questions ({quizDetail?.questions?.length || 0})
                   </h3>
                   {!isAdding && (
-                    <Button size="sm" onClick={() => setIsAdding(true)}>
+                    <Button size="sm" onClick={() => {
+                      setIsAdding(true);
+                      // Set order_index to max existing order + 1
+                      const existingOrders = quizDetail?.questions?.map(q => q.order_index) || [];
+                      const maxOrder = existingOrders.length > 0 ? Math.max(...existingOrders) : 0;
+                      const nextOrder = maxOrder + 1;
+                      addForm.setValue('order_index', nextOrder);
+                    }}>
                       <Plus className="h-4 w-4 mr-2" />
                       Add Question
                     </Button>
@@ -178,8 +277,8 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                             )}
                             className="space-y-3"
                           >
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="col-span-2">
+                            <div className="space-y-3">
+                              <div>
                                 <Label className="text-xs">Question Text *</Label>
                                 <Input
                                   {...editForm.register('question_text')}
@@ -191,22 +290,102 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                                   </p>
                                 )}
                               </div>
-                              <div>
-                                <Label className="text-xs">Points *</Label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  {...editForm.register('points', { valueAsNumber: true })}
-                                />
-                              </div>
-                              <div>
-                                <Label className="text-xs">Order *</Label>
-                                <Input
-                                  type="number"
-                                  {...editForm.register('order_index', { valueAsNumber: true })}
-                                />
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <Label className="text-xs">Question Type *</Label>
+                                  <select
+                                    {...editForm.register('question_type')}
+                                    onChange={(e) => {
+                                      editForm.setValue('question_type', e.target.value as any);
+                                      // Clear options if changing to essay
+                                      if (e.target.value === 'essay') {
+                                        editForm.setValue('options', []);
+                                      } else if (editOptionFields.length === 0) {
+                                        // Add default options for MC/MS
+                                        appendEditOption({ option_text: '', is_correct: false, order_index: 0 });
+                                        appendEditOption({ option_text: '', is_correct: false, order_index: 1 });
+                                      }
+                                    }}
+                                    className="w-full px-3 py-2 text-xs rounded-md border border-slate-300 focus:ring-2 focus:ring-blue-500"
+                                  >
+                                    <option value="multiple_choice">Multiple Choice</option>
+                                    <option value="multiple_select">Multiple Select</option>
+                                    <option value="essay">Essay</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <Label className="text-xs">Points *</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    {...editForm.register('points', { valueAsNumber: true })}
+                                  />
+                                </div>
                               </div>
                             </div>
+
+                            {/* Options for MC/MS */}
+                            {(editForm.watch('question_type') === 'multiple_choice' || editForm.watch('question_type') === 'multiple_select') && (
+                              <div className="space-y-2 rounded-md bg-slate-50 p-3">
+                                <div className="flex items-center justify-between">
+                                  <Label className="text-xs">Options</Label>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => appendEditOption({ option_text: '', is_correct: false, order_index: editOptionFields.length })}
+                                  >
+                                    <Plus className="h-3 w-3 mr-1" />
+                                    Add
+                                  </Button>
+                                </div>
+
+                                {editOptionFields.map((field, oIndex) => (
+                                  <div key={field.id} className="flex items-center gap-2">
+                                    {editForm.watch('question_type') === 'multiple_choice' ? (
+                                      <input
+                                        type="radio"
+                                        name={`edit-question-${question.id}-correct`}
+                                        checked={editForm.watch(`options.${oIndex}.is_correct`) || false}
+                                        onChange={() => {
+                                          editOptionFields.forEach((_, i) => {
+                                            editForm.setValue(`options.${i}.is_correct`, i === oIndex);
+                                          });
+                                        }}
+                                        className="h-4 w-4 border-slate-300"
+                                      />
+                                    ) : (
+                                      <input
+                                        type="checkbox"
+                                        {...editForm.register(`options.${oIndex}.is_correct`)}
+                                        className="h-4 w-4 rounded border-slate-300"
+                                      />
+                                    )}
+                                    <Input
+                                      {...editForm.register(`options.${oIndex}.option_text`)}
+                                      placeholder={`Option ${oIndex + 1}`}
+                                      className="flex-1 text-xs"
+                                    />
+                                    {editOptionFields.length > 2 && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => removeEditOption(oIndex)}
+                                      >
+                                        <Trash2 className="h-3 w-3 text-red-600" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                ))}
+                                <p className="text-xs text-slate-600 mt-2">
+                                  {editForm.watch('question_type') === 'multiple_choice' 
+                                    ? '✓ Select exactly 1 correct answer'
+                                    : '✓ Select at least 1 correct answer'}
+                                </p>
+                              </div>
+                            )}
+
                             <div className="flex items-center gap-2">
                               <input
                                 type="checkbox"
@@ -218,6 +397,12 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                                 Question is active
                               </Label>
                             </div>
+
+                            {editForm.formState.errors.root && (
+                              <p className="text-xs text-red-600">
+                                {editForm.formState.errors.root.message}
+                              </p>
+                            )}
                             <div className="flex justify-end gap-2">
                               <Button
                                 type="button"
@@ -262,7 +447,8 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                                 <p className="text-sm text-slate-900">
                                   {question.question_text || '(No text)'}
                                 </p>
-                                {question.options && question.options.length > 0 && (
+                                {question.options && question.options.length > 0 && 
+                                 (question.question_type === 'multiple_choice' || question.question_type === 'multiple_select') && (
                                   <div className="mt-2 space-y-1">
                                     {question.options.map((opt, optIdx) => (
                                       <div
@@ -331,17 +517,26 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                         </p>
                       )}
                     </div>
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label className="text-xs">Type *</Label>
                         <select
                           {...addForm.register('question_type')}
+                          onChange={(e) => {
+                            addForm.setValue('question_type', e.target.value as any);
+                            // Clear or add options based on type
+                            if (e.target.value === 'essay') {
+                              addForm.setValue('options', []);
+                            } else if (addOptionFields.length === 0) {
+                              appendAddOption({ option_text: '', is_correct: false, order_index: 0 });
+                              appendAddOption({ option_text: '', is_correct: false, order_index: 1 });
+                            }
+                          }}
                           className="w-full px-3 py-2 text-sm rounded-md border border-slate-300 focus:ring-2 focus:ring-blue-500"
                         >
                           <option value="multiple_choice">Multiple Choice</option>
                           <option value="multiple_select">Multiple Select</option>
                           <option value="essay">Essay</option>
-                          <option value="true_false">True/False</option>
                         </select>
                       </div>
                       <div>
@@ -352,18 +547,75 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                           {...addForm.register('points', { valueAsNumber: true })}
                         />
                       </div>
-                      <div>
-                        <Label className="text-xs">Order *</Label>
-                        <Input
-                          type="number"
-                          {...addForm.register('order_index', { valueAsNumber: true })}
-                        />
-                      </div>
                     </div>
-                    <p className="text-xs text-amber-700 bg-amber-50 rounded p-2">
-                      <strong>Note:</strong> This form creates a basic question without options. 
-                      For questions with options (MC/MS), you'll need to delete and recreate using the main quiz form.
-                    </p>
+
+                    {/* Options for MC/MS */}
+                    {(addForm.watch('question_type') === 'multiple_choice' || addForm.watch('question_type') === 'multiple_select') && (
+                      <div className="space-y-2 rounded-md bg-white p-3 border border-slate-200">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold">Options *</Label>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => appendAddOption({ option_text: '', is_correct: false, order_index: addOptionFields.length })}
+                          >
+                            <Plus className="h-3 w-3 mr-1" />
+                            Add
+                          </Button>
+                        </div>
+
+                        {addOptionFields.map((field, oIndex) => (
+                          <div key={field.id} className="flex items-center gap-2">
+                            {addForm.watch('question_type') === 'multiple_choice' ? (
+                              <input
+                                type="radio"
+                                name="add-question-correct"
+                                checked={addForm.watch(`options.${oIndex}.is_correct`) || false}
+                                onChange={() => {
+                                  addOptionFields.forEach((_, i) => {
+                                    addForm.setValue(`options.${i}.is_correct`, i === oIndex);
+                                  });
+                                }}
+                                className="h-4 w-4 border-slate-300"
+                              />
+                            ) : (
+                              <input
+                                type="checkbox"
+                                {...addForm.register(`options.${oIndex}.is_correct`)}
+                                className="h-4 w-4 rounded border-slate-300"
+                              />
+                            )}
+                            <Input
+                              {...addForm.register(`options.${oIndex}.option_text`)}
+                              placeholder={`Option ${oIndex + 1}`}
+                              className="flex-1 text-xs"
+                            />
+                            {addOptionFields.length > 2 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeAddOption(oIndex)}
+                              >
+                                <Trash2 className="h-3 w-3 text-red-600" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                        <p className="text-xs text-slate-600 mt-2">
+                          {addForm.watch('question_type') === 'multiple_choice' 
+                            ? '✓ Select exactly 1 correct answer'
+                            : '✓ Select at least 1 correct answer'}
+                        </p>
+                      </div>
+                    )}
+
+                    {addForm.formState.errors.root && (
+                      <p className="text-xs text-red-600 bg-red-50 rounded p-2">
+                        {addForm.formState.errors.root.message}
+                      </p>
+                    )}
                     <div className="flex justify-end gap-2">
                       <Button
                         type="button"
@@ -371,7 +623,16 @@ export function ManageQuestionsDialog({ quiz, isOpen, onClose }: Props) {
                         variant="outline"
                         onClick={() => {
                           setIsAdding(false);
-                          addForm.reset();
+                          addForm.reset({
+                            question_text: '',
+                            question_type: 'multiple_choice',
+                            points: 10,
+                            order_index: 1,
+                            options: [
+                              { option_text: '', is_correct: false, order_index: 0 },
+                              { option_text: '', is_correct: false, order_index: 1 },
+                            ],
+                          });
                         }}
                       >
                         <X className="h-3 w-3 mr-1" />
